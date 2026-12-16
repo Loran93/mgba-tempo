@@ -5254,6 +5254,10 @@ Download size: %3</source>
         <source>Super Game Boy borders</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Hangeffektek hangereje:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6513,6 +6517,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Zene 1× sebességen</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Gyorsítás szüneteltetése átvezetők alatt</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Hangeffektek 1× sebességen</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Hangsorozatok olvasása a RAM-ból</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Hangjegyzék…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>TAS rögzítése</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>TAS lejátszása</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>TAS leállítása</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Felülírja ezt: %1?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Hangjegyzék</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Zeneszám</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Kiáltás</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Hangeffekt</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Egyéb</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Automatikus (alapérték)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Még nem hallott</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Eredeti hang</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Zene</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Szignál vagy párbeszéd</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Átvezető</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Sorrend</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Típus</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Név</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Felismerés</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Kézi beállítás</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Hangerő</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Lejátszások</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>Azonosító</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Lejátszás</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Leállítás</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Szünet</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Visszaállítás</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategória</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importálás…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Exportálás…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Lista ürítése</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Minden kiáltás</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Minden fájl</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Lejátszás</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>Szünetel</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Befejezve</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>Az eredeti hangerő 100%. Maximum 200%.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>A hangok meghallgatásához indíts el egy játékot.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>Az eredeti névhez hagyd üresen.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>A fájl nem írható.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Átnevezés dupla kattintással.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Eredeti név</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Nincs játék vagy nem támogatott a hang.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>Szünet. A hangok gyűjtéséhez térj vissza a játékhoz. A módosítások mentési helye</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Hangok gyűjtése. A játék szüneteltetéséhez válaszd ezt az ablakot.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>A hangeszköz nem nyitható meg.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>A zeneszám nem található a ROM-ban.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>Engedélyezd a RAM olvasását, állítsd a kiáltásokat 1× sebességre, és játssz le egyet a játékban.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>Ismeretlen hangazonosító.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>A hangtáblázat nem található.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>A fájl nem nyitható meg.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Ez a hangjegyzék másik játékhoz tartozik.</translation>
     </message>
 </context>
 </TS>

@@ -5263,6 +5263,10 @@ Download size: %3</source>
         <source>Default sprite colors 2:</source>
         <translation>2-е цвета по умолчанию для спрайта:</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Громкость звуковых эффектов:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6524,6 +6528,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Музыка на скорости 1×</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Отключать ускорение во время заставок</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Звуковые эффекты на скорости 1×</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Читать звуковые последовательности из ОЗУ</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Каталог звуков…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>Записать TAS</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>Воспроизвести TAS</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>Остановить TAS</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Заменить %1?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Каталог звуков</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Композиция</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Крик</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Звуковой эффект</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Другое</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Авто (по умолчанию)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Ещё не звучало</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Исходный звук</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Музыка</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Джингл или диалог</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Заставка</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Порядок</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Определено</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Выбор вручную</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Громкость</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Повторы</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Слушать</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Категория</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Импорт…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Экспорт…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Очистить список</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Все крики</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Все файлы</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Воспроизведение</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>На паузе</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Завершено</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>Исходная громкость 100 %. Максимум 200 %.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>Запустите игру для прослушивания.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>Оставьте поле пустым для возврата исходного названия.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>Не удалось записать файл.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Дважды щёлкните для переименования.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Исходное название</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Нет игры или звук не поддерживается.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>Пауза. Вернитесь в окно игры для сбора звуков. Изменения сохраняются здесь</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Идёт сбор звуков. Выберите это окно, чтобы приостановить игру.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>Не удалось открыть аудиоустройство.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>Композиция не найдена в ROM.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>Включите чтение из ОЗУ, задайте скорость криков 1× и вызовите крик в игре.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>Неизвестный идентификатор звука.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>Таблица звуков не найдена.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>Не удалось открыть файл.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Каталог относится к другой игре.</translation>
     </message>
 </context>
 </TS>

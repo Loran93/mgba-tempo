@@ -110,7 +110,7 @@ CoreController::CoreController(mCore* core, QObject* parent)
 		CoreController* controller = static_cast<CoreController*>(context->userData);
 
 		if (controller->m_autosaveCounter == AUTOSAVE_GRANULARITY) {
-			if (controller->m_autosave) {
+			if (controller->m_autosave && controller->m_tas.mode != TasMovie::Play) {
 				mCoreSaveState(context->core, 0, controller->m_saveStateFlags);
 			}
 			controller->m_autosaveCounter = 0;
@@ -126,12 +126,25 @@ CoreController::CoreController(mCore* core, QObject* parent)
 				controller->updateFastForward();
 			}
 		}
+		auto& movie = controller->m_tas;
+		if (movie.mode != TasMovie::Idle) {
+			bool done = movie.advance(context->core);
+			controller->m_tasProgress = (movie.mode == TasMovie::Record ? 1 : -1) * (movie.frame + 1);
+			if (done) {
+				mCoreThreadPauseFromThread(context);
+				QMetaObject::invokeMethod(controller, "stopTas", Qt::QueuedConnection);
+			}
+		}
 		controller->finishFrame();
 	};
 
 	m_threadContext.cleanCallback = [](mCoreThread* context) {
 		CoreController* controller = static_cast<CoreController*>(context->userData);
 
+		if (controller->m_tas.mode != TasMovie::Idle) {
+			controller->m_tas.finish(context->core);
+			controller->m_tasProgress = 0;
+		}
 		if (controller->m_autosave) {
 			mCoreSaveState(context->core, 0, controller->m_saveStateFlags);
 		}
@@ -286,8 +299,8 @@ void CoreController::loadConfig(ConfigController* config) {
 	Interrupter interrupter(this);
 	m_loadStateFlags = config->getOption("loadStateExtdata", m_loadStateFlags).toInt();
 	m_saveStateFlags = config->getOption("saveStateExtdata", m_saveStateFlags).toInt();
-	m_fastForwardRatio = config->getOption("fastForwardRatio", m_fastForwardRatio).toFloat();
-	m_fastForwardHeldRatio = config->getOption("fastForwardHeldRatio", m_fastForwardRatio).toFloat();
+	m_fastForwardRatio = config->fastForwardRatio();
+	m_fastForwardHeldRatio = config->fastForwardRatio(true);
 	m_videoSync = config->getOption("videoSync", m_videoSync).toInt();
 	m_audioSync = config->getOption("audioSync", m_audioSync).toInt();
 	m_fpsTarget = config->getOption("fpsTarget").toFloat();
@@ -300,7 +313,7 @@ void CoreController::loadConfig(ConfigController* config) {
 	mCoreConfigCopyValue(&m_threadContext.core->config, config->config(), "mute");
 	m_preload = config->getOption("preload").toInt();
 	m_bgm->setEnabled(config->getOption("bgmReplace", 1).toInt());
-	m_bgm->setFastForwardCutscenes(config->getOption("bgmFfCutscenes", 0).toInt());
+	m_bgm->setFastForwardCutscenes(!config->getOption("bgmPauseFfDuringScenes", 0).toInt());
 	m_bgm->setSfx1x(config->getOption("bgmSfx1x", 1).toInt());
 	m_bgm->setRamSongs(config->getOption("bgmRamSongs", 0).toInt());
 	m_bgm->setSfxVolume(config->getOption("bgmSfxMute", 0).toInt() ? 0 : config->getOption("bgmSfxVolume", 0x100).toInt());
@@ -455,7 +468,57 @@ void CoreController::start() {
 	}
 }
 
+QString CoreController::tasLabel() const {
+	int n = m_tasProgress.load();
+	if (!n) return {};
+	int seconds = int((std::abs(n) - 1) / 59.7275);
+	return QStringLiteral(" [TAS %1 %2:%3]").arg(n > 0 ? "REC" : "PLAY")
+	    .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'));
+}
+
+bool CoreController::tasBusy() {
+	if (!m_tasProgress.load()) return false;
+	emit statusPosted(tr("Ferma prima la TAS attiva."));
+	return true;
+}
+
+void CoreController::startTas(const QString& path, bool record) {
+	if (!hasStarted() || !mCoreThreadIsActive(&m_threadContext)) return;
+	if (m_multiplayer && m_multiplayer->attached() > 1) {
+		emit tasMessage(tr("TAS disponibile solo in giocatore singolo."), true);
+		return;
+	}
+	Interrupter lock(this);
+	auto* core = m_threadContext.core;
+	QString error = m_tas.start(core, path, record ? TasMovie::Record : TasMovie::Play);
+	if (error.isEmpty()) {
+		m_bgm->onReset(core);
+		m_tasProgress = record ? 1 : -1;
+	}
+	lock.resume();
+	if (!error.isEmpty()) {
+		emit tasMessage(error, true);
+		return;
+	}
+	emit tasMessage(record ? tr("TAS REC") : tr("TAS PLAY"), false);
+}
+
+void CoreController::stopTas() {
+	if (!m_tasProgress.load() || !m_threadContext.impl) return;
+	Interrupter lock(this);
+	bool play = m_tas.mode == TasMovie::Play;
+	QString result = m_tas.finish(m_threadContext.core);
+	if (play) {
+		m_bgm->onReset(m_threadContext.core);
+		m_removedKeys = 0x3FF;
+	}
+	m_tasProgress = 0;
+	lock.resume();
+	emit tasMessage(result, m_tas.mismatch || result.startsWith("Errore"));
+}
+
 void CoreController::stop() {
+	stopTas();
 	setSync(false);
 #ifdef USE_DEBUGGERS
 	setDebugger(nullptr);
@@ -465,6 +528,7 @@ void CoreController::stop() {
 }
 
 void CoreController::reset() {
+	if (tasBusy()) return;
 	mCoreThreadReset(&m_threadContext);
 }
 
@@ -510,6 +574,7 @@ void CoreController::showResetInfo(bool enable) {
 }
 
 void CoreController::setRewinding(bool rewind) {
+	if (rewind && tasBusy()) return;
 	if (!m_threadContext.core->opts.rewindEnable) {
 		if (rewind) {
 			emit statusPosted(tr("Rewinding not currently enabled"));
@@ -528,6 +593,7 @@ void CoreController::setRewinding(bool rewind) {
 }
 
 void CoreController::rewind(int states) {
+	if (tasBusy()) return;
 	if (!m_threadContext.core->opts.rewindEnable) {
 		emit statusPosted(tr("Rewinding not currently enabled"));
 	}
@@ -616,6 +682,7 @@ void CoreController::overrideMute(bool override) {
 }
 
 void CoreController::loadState(int slot) {
+	if (tasBusy()) return;
 	if (slot > 0 && slot != m_stateSlot) {
 		m_stateSlot = slot;
 		m_backupSaveState.clear();
@@ -635,6 +702,7 @@ void CoreController::loadState(int slot) {
 }
 
 void CoreController::loadState(const QString& path, int flags) {
+	if (tasBusy()) return;
 	m_statePath = path;
 	int savedFlags = m_loadStateFlags;
 	if (flags != -1) {
@@ -661,6 +729,7 @@ void CoreController::loadState(const QString& path, int flags) {
 }
 
 void CoreController::loadState(QIODevice* iodev, int flags) {
+	if (tasBusy()) return;
 	m_stateVf = VFileDevice::wrap(iodev, QIODevice::ReadOnly);
 	if (!m_stateVf) {
 		return;
@@ -751,6 +820,7 @@ void CoreController::saveState(QIODevice* iodev, int flags) {
 }
 
 void CoreController::loadBackupState() {
+	if (tasBusy()) return;
 	if (!m_backupLoadState.isOpen()) {
 		return;
 	}
@@ -785,6 +855,7 @@ void CoreController::saveBackupState() {
 }
 
 void CoreController::loadSave(const QString& path, bool temporary) {
+	if (tasBusy()) return;
 	m_resetActions.append([this, path, temporary]() {
 		VFile* vf = VFileDevice::open(path, temporary ? O_RDONLY : O_RDWR);
 		if (!vf) {
@@ -808,6 +879,7 @@ void CoreController::loadSave(const QString& path, bool temporary) {
 }
 
 void CoreController::loadSave(VFile* vf, bool temporary) {
+	if (tasBusy()) { vf->close(vf); return; }
 	m_resetActions.append([this, vf, temporary]() {
 		bool ok;
 		if (temporary) {
@@ -825,6 +897,7 @@ void CoreController::loadSave(VFile* vf, bool temporary) {
 }
 
 void CoreController::loadPatch(const QString& patchPath) {
+	if (tasBusy()) return;
 	Interrupter interrupter(this);
 	VFile* patch = VFileDevice::open(patchPath, O_RDONLY);
 	if (patch) {
@@ -857,6 +930,7 @@ void CoreController::replaceGame(const QString& path) {
 }
 
 void CoreController::yankPak() {
+	if (tasBusy()) return;
 	Interrupter interrupter(this);
 
 	switch (platform()) {
@@ -903,20 +977,24 @@ void CoreController::screenshot() {
 #endif
 
 void CoreController::setRealTime() {
+	if (tasBusy()) return;
 	m_threadContext.core->rtc.override = RTC_NO_OVERRIDE;
 }
 
 void CoreController::setFixedTime(const QDateTime& time) {
+	if (tasBusy()) return;
 	m_threadContext.core->rtc.override = RTC_FIXED;
 	m_threadContext.core->rtc.value = time.toMSecsSinceEpoch();
 }
 
 void CoreController::setFakeEpoch(const QDateTime& time) {
+	if (tasBusy()) return;
 	m_threadContext.core->rtc.override = RTC_FAKE_EPOCH;
 	m_threadContext.core->rtc.value = time.toMSecsSinceEpoch();
 }
 
 void CoreController::setTimeOffset(qint64 offset) {
+	if (tasBusy()) return;
 	m_threadContext.core->rtc.override = RTC_WALLCLOCK_OFFSET;
 	m_threadContext.core->rtc.value = offset * 1000LL;
 }
@@ -1179,6 +1257,10 @@ void CoreController::setFramebufferHandle(int fb) {
 }
 
 void CoreController::updateKeys() {
+	if (m_tas.mode == TasMovie::Play) {
+		m_threadContext.core->setKeys(m_threadContext.core, m_tas.frame < m_tas.total ? m_tas.keys() : 0);
+		return;
+	}
 	int polledKeys = m_inputController->pollEvents() | updateAutofire();
 	int activeKeys = m_activeKeys | polledKeys;
 	activeKeys |= m_threadContext.core->getKeys(m_threadContext.core) & ~m_removedKeys;
@@ -1266,23 +1348,15 @@ void CoreController::updateFastForward() {
 		if (m_fastForwardMute >= 0) {
 			m_threadContext.core->opts.mute = m_fastForwardMute || m_mute;
 		}
-		setSync(false);
-
-		// If we aren't holding the fast forward button
-		// then use the non "(held)" ratio
-		if(!m_fastForward) {
-			if (m_fastForwardRatio > 0) {
-				m_threadContext.impl->sync.fpsTarget = m_fpsTarget * m_fastForwardRatio;
-				m_threadContext.impl->sync.audioWait = true;
-			}
-		} else {
-			// If we are holding the fast forward button,
-			// then use the held ratio
-			if (m_fastForwardHeldRatio > 0) {
-				m_threadContext.impl->sync.fpsTarget = m_fpsTarget * m_fastForwardHeldRatio;
-				m_threadContext.impl->sync.audioWait = true;
-			}
-		}
+		// Cap the actual emulation rate too, even with a custom base FPS.
+		auto* core = m_threadContext.core;
+		const double nativeFps = double(core->frequency(core)) / core->frameCycles(core);
+		const double baseFps = m_fpsTarget > 0 ? m_fpsTarget : nativeFps;
+		const float ratio = m_fastForward ? m_fastForwardHeldRatio : m_fastForwardRatio;
+		auto& sync = m_threadContext.impl->sync;
+		sync.fpsTarget = qMin(baseFps * ratio, nativeFps * ConfigController::MaxFastForward);
+		sync.audioWait = true;
+		sync.videoFrameWait = false;
 	} else {
 		if (!mCoreConfigGetIntValue(&m_threadContext.core->config, "volume", &m_threadContext.core->opts.volume)) {
 			m_threadContext.core->opts.volume = 0x100;

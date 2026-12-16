@@ -13,6 +13,7 @@
 #include <QSize>
 
 #include "BgmReplacer.h"
+#include "TasMovie.h"
 #include "VFileDevice.h"
 
 #include <functional>
@@ -130,7 +131,10 @@ public:
 	void addFrameAction(std::function<void ()> callback);
 	uint64_t frameCounter() const { return m_frameCounter; }
 
+	void startTas(const QString& path, bool record);
+	QString tasLabel() const;
 public slots:
+	void stopTas();
 	void start();
 	void stop();
 	void reset();
@@ -210,6 +214,7 @@ public slots:
 	void setFramebufferHandle(int fb);
 
 signals:
+	void tasMessage(const QString& message, bool warning);
 	void started();
 	void paused();
 	void unpaused();
@@ -231,6 +236,9 @@ signals:
 	void imagePrinted(const QImage&);
 
 private:
+	TasMovie m_tas;
+	std::atomic<int> m_tasProgress{0};
+	bool tasBusy();
 	void updateKeys();
 	int updateAutofire();
 	void finishFrame();
@@ -302,8 +310,8 @@ private:
 	int m_fastForwardForced = false;
 	int m_fastForwardVolume = -1;
 	int m_fastForwardMute = -1;
-	float m_fastForwardRatio = -1.f;
-	float m_fastForwardHeldRatio = -1.f;
+	float m_fastForwardRatio = 4.f;
+	float m_fastForwardHeldRatio = 4.f;
 	float m_fpsTarget;
 
 	bool m_mute;

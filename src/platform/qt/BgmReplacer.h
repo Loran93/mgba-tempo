@@ -1,5 +1,4 @@
-/* ff-bgm1x: 배속과 관계없이 BGM 을 1배속으로 재생한다.
- * 게임의 MP2K BGM 플레이어를 무음 처리하고, 같은 곡을 내장 재생기로 실시간 출력과 녹화 스트림에 섞는다. */
+// GBA playback follows native audio until fast forward. Only the output is replaced.
 #pragma once
 
 #include <algorithm>
@@ -35,13 +34,13 @@ public:
 	bool usable() const { return !m_cands.empty() || m_gb; }
 
 	void setEnabled(bool enabled);
+	void setEffectObserver(std::function<void(uint32_t)> fn) { m_liveMulti.effectObserver = std::move(fn); }
 	// "연출 중에도 배속": 꺼져 있으면 연출 곡이 나오는 동안 배속을 멈춘다
 	void setFastForwardCutscenes(bool on) { m_ffCutscenes = on; }
 	// "효과음 1배속": GBA 게임의 효과음(반복 없는 소리)도 1배속으로 끝까지 낸다
 	void setSfx1x(bool on) {
 		m_sfx1x = on;
 		m_liveMulti.setSfx1x(on);
-		m_recMulti.setSfx1x(on);
 	}
 	// 지금 배속을 멈춰야 하는지 (에뮬레이션 스레드)
 	bool speedHold() const {
@@ -52,14 +51,12 @@ public:
 	void setSfxVolume(int volume) {
 		const float gain = SoundCatalog::PerceivedGain(std::min(std::max(volume, 0), 0x100) * 100.0f / 256.0f);
 		m_liveMulti.setSfxVolume(gain);
-		m_recMulti.setSfxVolume(gain);
 	}
 	void setOutputVolume(int volume, bool mute);  // mGBA 설정의 volume(0~0x100), mute
 	// "RAM 곡 읽기": 게임이 RAM 에 만든 곡(울음소리 등)을 사용자가 1배속으로 정했을 때 RAM 을 복사해 낸다 (기본 꺼짐)
 	void setRamSongs(bool on) {
 		m_ramSongs = on;
 		m_liveMulti.setRamSongs(on);
-		m_recMulti.setRamSongs(on);
 		if (m_gb) m_gb->setRamSongs(on);
 	}
 
@@ -71,7 +68,7 @@ public:
 	const BgmMultiMirror& liveMirror() const { return m_liveMulti; }
 
 	// 에뮬레이션 스레드에서 프레임마다 호출
-	void onFrame(mCore* core);
+	void onFrame(mCore* core, double replaySpeed = 0);
 	void onReset(mCore* core);  // 패치 적용 등으로 ROM 이 바뀌었으면 다시 읽는다
 
 	// 녹화 스트림을 감싸 BGM 을 섞는다 (에뮬레이션 시간 기준)
@@ -90,9 +87,7 @@ private:
 
 	void mixRealtime(int16_t* stereo, int frames, int sampleRate);
 	void updateFrame(mCore* core);
-	void applyPsgMute(mCore* core, uint8_t mask);
 	void loadRom(mCore* core);
-	int16_t recSample(int16_t in, bool right);
 
 	static void _proxyDimensions(mAVStream*, unsigned width, unsigned height);
 	static void _proxyRate(mAVStream*, unsigned rate);
@@ -112,21 +107,16 @@ private:
 	int m_liveRate = 0;
 	std::vector<float> m_liveBuf;
 
-	BgmMultiMirror m_recMulti;   // 녹화(에뮬레이션 시간)용
-	std::atomic<bool> m_recording{false};
-	int m_recRate = 0;
-	std::vector<float> m_recBuf;
-	size_t m_recPos = 0;
 	Proxy m_proxy;
 
 	std::atomic<bool> m_enabled{true};
-	std::atomic<bool> m_releasePending{false};  // 꺼졌고, 아직 게임 곡을 되살리지 않음
-	std::atomic<bool> m_ffCutscenes{false};
+	std::atomic<bool> m_resetPending{false};
+	std::atomic<bool> m_ffCutscenes{true};
 	std::atomic<bool> m_sfx1x{true};
 	std::atomic<int> m_volume{0x100};
 	std::atomic<bool> m_mute{false};
 	uint64_t m_frame = 0;
-	uint8_t m_psgMuted = 0;  // 에뮬레이터 출력에서 꺼 둔 PSG 채널 (비트 i = 채널 i+1)
+	bool m_groupMono = false;
 };
 
 }

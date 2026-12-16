@@ -2,7 +2,8 @@
 <RCC version="1.0">
  <qresource>
   <file>../../../res/mgba-1024.png</file>
-  <file>../../../res/mgba-256.png</file>
+  <file>../../../res/tempo-icon.png</file>
+  <file>../../../res/tempo-splash.png</file>
   <file>../../../res/keymap.qpic</file>
   <file>../../../res/patrons.txt</file>
   <file>../../../res/no-cam.png</file>

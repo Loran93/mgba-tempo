@@ -81,6 +81,9 @@ public:
 	ConfigOption* addOption(const char* key);
 	void updateOption(const char* key);
 
+	static constexpr int MaxFastForward = 4;
+	float fastForwardRatio(bool held = false) const;
+
 	QString getOption(const char* key, const QVariant& defaultVal = QVariant()) const;
 	QString getOption(const QString& key, const QVariant& defaultVal = QVariant()) const;
 

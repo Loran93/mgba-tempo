@@ -215,7 +215,7 @@ private:
 #endif
 	LoadSaveState* m_stateWindow = nullptr;
 	WindowBackground* m_screenWidget;
-	QPixmap m_logo{":/res/mgba-1024.png"};
+	QPixmap m_logo{":/res/tempo-splash.png"};
 	ConfigController* m_config;
 	InputController m_inputController;
 	QList<qint64> m_frameList;

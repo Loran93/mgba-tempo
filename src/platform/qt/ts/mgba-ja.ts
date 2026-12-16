@@ -5254,6 +5254,10 @@ Download size: %3</source>
         <source>Default sprite colors 2:</source>
         <translation>デフォルトスプライト2:</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>効果音の音量:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6515,6 +6519,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>Meta</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>音楽を等速で再生</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>イベントシーンで早送りを一時停止</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>効果音を等速で再生</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>RAM から音声シーケンスを読み込む</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>サウンド一覧…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>TAS を記録</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>TAS を再生</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>TAS を停止</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>%1 を上書きしますか？</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>サウンド一覧</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>曲</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>鳴き声</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>効果音</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>その他</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>自動（既定）</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>未再生</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>元の音声</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>音楽</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>ジングル・会話</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>イベントシーン</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>順番</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>種類</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>自動判定</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>手動設定</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>再生回数</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>リセット</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>分類</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>インポート…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>エクスポート…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>一覧を消去</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>すべての鳴き声</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>すべてのファイル</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>再生中</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>一時停止中</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>再生終了</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>元の音量は 100%、最大は 200% です。</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>試聴するにはゲームを起動してください。</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>空欄にすると元の名前に戻ります。</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>ファイルに書き込めません。</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>ダブルクリックで名前を変更します。</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>元の名前</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>ゲーム未起動または音声非対応です。</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>一時停止中です。ゲーム画面に戻ると音を収集します。変更の保存先</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>音を収集中です。このウィンドウを選ぶとゲームが一時停止します。</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>オーディオデバイスを開けません。</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>ROM に曲がありません。</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>RAM の読み込みを有効にし、鳴き声を等速に設定してゲーム内で一度鳴かせてください。</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>不明なサウンド ID です。</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>サウンドテーブルが見つかりません。</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>ファイルを開けません。</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>別のゲームのサウンド一覧です。</translation>
     </message>
 </context>
 </TS>

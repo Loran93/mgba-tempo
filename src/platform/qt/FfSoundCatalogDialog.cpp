@@ -2,6 +2,8 @@
 #include "FfSoundCatalogDialog.h"
 
 #include <iterator>
+#include <QCoreApplication>
+#include <QFile>
 
 #include <QComboBox>
 #include <QDateTime>
@@ -35,17 +37,42 @@ const int kKinds[] = {SoundCatalog::Kind_Auto, SoundCatalog::Kind_Bgm, SoundCata
 QString typeName(int type) {
 	switch (type) {
 	case SoundCatalog::Type_Song:
-		return QString::fromUtf8("곡");
+		return QCoreApplication::translate("Tempo", "Track");
 	case SoundCatalog::Type_Cry:
-		return QString::fromUtf8("울음소리");
+		return QCoreApplication::translate("Tempo", "Cry");
 	case SoundCatalog::Type_Sfx:
-		return QString::fromUtf8("효과음");
+		return QCoreApplication::translate("Tempo", "Sound effect");
 	}
-	return QString::fromUtf8("기타");
+	return QCoreApplication::translate("Tempo", "Other");
 }
 
 QString kindLabel(int kind) {
-	return kind == SoundCatalog::Kind_Auto ? QString::fromUtf8("자동 (기본값)") : QString::fromUtf8(SoundCatalog::KindName(kind));
+	switch (kind) {
+	case SoundCatalog::Kind_Unknown: return QCoreApplication::translate("Tempo", "Not yet heard");
+	case SoundCatalog::Kind_Auto: return QCoreApplication::translate("Tempo", "Automatic (default)");
+	case SoundCatalog::Kind_None: return QCoreApplication::translate("Tempo", "Original audio");
+	case SoundCatalog::Kind_Bgm: return QCoreApplication::translate("Tempo", "Music");
+	case SoundCatalog::Kind_Jingle: return QCoreApplication::translate("Tempo", "Jingle or dialogue");
+	case SoundCatalog::Kind_Cutscene: return QCoreApplication::translate("Tempo", "Cutscene");
+	case SoundCatalog::Kind_Sfx: return QCoreApplication::translate("Tempo", "Sound effect");
+	}
+	return QStringLiteral("?");
+}
+
+// The shared catalog stores generated names in Korean, including old imports.
+// Translate those defaults for display only. User labels are kept verbatim.
+QString soundName(const std::string& value) {
+	const QString name = QString::fromStdString(value);
+	if (name.startsWith(QStringLiteral("울음소리 전체"))) {
+		return QCoreApplication::translate("Tempo", "All cries");
+	}
+	if (name.startsWith(QStringLiteral("곡 "))) {
+		return QCoreApplication::translate("Tempo", "Track") + name.mid(1);
+	}
+	if (name.startsWith(QStringLiteral("효과음 "))) {
+		return QCoreApplication::translate("Tempo", "Sound effect") + name.mid(3);
+	}
+	return name;
 }
 
 enum Column { Col_Order, Col_Type, Col_Name, Col_Auto, Col_User, Col_Volume, Col_Count, Col_Key, Col_Num };
@@ -100,8 +127,8 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 	, m_hooks(std::move(hooks))
 {
 	setAttribute(Qt::WA_DeleteOnClose);
-	setWindowTitle(QString::fromUtf8("소리 분류 (ff-bgm1x)"));
-	resize(900, 520);
+	setWindowTitle(QCoreApplication::translate("Tempo", "Sound catalog"));
+	resize(1060, 520);
 
 	QVBoxLayout* layout = new QVBoxLayout(this);
 	m_status = new QLabel(this);
@@ -109,9 +136,9 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 	layout->addWidget(m_status);
 
 	m_table = new QTableWidget(0, Col_Num, this);
-	m_table->setHorizontalHeaderLabels({QString::fromUtf8("순서"), QString::fromUtf8("종류"), QString::fromUtf8("이름"),
-	                                    QString::fromUtf8("자동 판단"), QString::fromUtf8("지정"), QString::fromUtf8("볼륨"),
-	                                    QString::fromUtf8("나온 횟수"), QString::fromUtf8("이름표")});
+	m_table->setHorizontalHeaderLabels({QCoreApplication::translate("Tempo", "Order"), QCoreApplication::translate("Tempo", "Type"), QCoreApplication::translate("Tempo", "Name"),
+	                                    QCoreApplication::translate("Tempo", "Detected"), QCoreApplication::translate("Tempo", "Override"), QCoreApplication::translate("Tempo", "Volume"),
+	                                    QCoreApplication::translate("Tempo", "Plays"), QCoreApplication::translate("Tempo", "ID")});
 	m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
 	m_table->setSelectionMode(QAbstractItemView::SingleSelection);
 	m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -119,16 +146,31 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 	// 칸 너비는 모두 손으로 조절한다. 남는 자리는 마지막 칸(이름표)이 채운다
 	m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
 	m_table->horizontalHeader()->setStretchLastSection(true);
-	m_table->setColumnWidth(Col_Name, 300);
 	m_table->setSortingEnabled(true);
+	m_table->resizeColumnsToContents();
+	for (int col = 0; col < Col_Num; ++col) {
+		const QString title = m_table->horizontalHeaderItem(col)->text();
+		m_table->setColumnWidth(col, m_table->fontMetrics().boundingRect(title).width() + 38);
+	}
+	for (int type : {SoundCatalog::Type_Song, SoundCatalog::Type_Cry, SoundCatalog::Type_Sfx}) {
+		const int width = m_table->fontMetrics().boundingRect(typeName(type)).width() + 16;
+		m_table->setColumnWidth(Col_Type, qMax(width, m_table->columnWidth(Col_Type)));
+	}
+	m_table->setColumnWidth(Col_Name, 200);
+	for (int col : {Col_Auto, Col_User}) {
+		for (int kind : kKinds) {
+			const int width = m_table->fontMetrics().boundingRect(kindLabel(kind)).width() + 28;
+			m_table->setColumnWidth(col, qMax(width, m_table->columnWidth(col)));
+		}
+	}
 	layout->addWidget(m_table, 1);
 
 	m_playing = new QLabel(this);
 	layout->addWidget(m_playing);
 
 	QHBoxLayout* row = new QHBoxLayout();
-	m_playButton = new QPushButton(QString::fromUtf8("재생"), this);
-	QPushButton* stopButton = new QPushButton(QString::fromUtf8("중지"), this);
+	m_playButton = new QPushButton(QCoreApplication::translate("Tempo", "Play"), this);
+	QPushButton* stopButton = new QPushButton(QCoreApplication::translate("Tempo", "Stop"), this);
 	m_kindBox = new QComboBox(this);
 	for (int k : kKinds) {
 		m_kindBox->addItem(kindLabel(k));
@@ -137,23 +179,23 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 	m_volumeBox->setRange(0, SoundCatalog::kMaxVolume);
 	m_volumeBox->setSuffix(QString::fromUtf8(" %"));
 	m_volumeBox->setValue(100);
-	m_volumeBox->setToolTip(QString::fromUtf8("이 소리의 볼륨 (100 = 그대로, 최대 200). 1배속으로 내는 소리와 원본 그대로 나오는 소리 모두에 적용됩니다."));
-	QPushButton* resetButton = new QPushButton(QString::fromUtf8("기본값으로"), this);
+	m_volumeBox->setToolTip(QCoreApplication::translate("Tempo", "100% is the original volume. Maximum 200%."));
+	QPushButton* resetButton = new QPushButton(QCoreApplication::translate("Tempo", "Reset"), this);
 	row->addWidget(m_playButton);
 	row->addWidget(stopButton);
 	row->addSpacing(16);
-	row->addWidget(new QLabel(QString::fromUtf8("분류:"), this));
+	row->addWidget(new QLabel(QCoreApplication::translate("Tempo", "Category"), this));
 	row->addWidget(m_kindBox);
-	row->addWidget(new QLabel(QString::fromUtf8("볼륨:"), this));
+	row->addWidget(new QLabel(QCoreApplication::translate("Tempo", "Volume"), this));
 	row->addWidget(m_volumeBox);
 	row->addWidget(resetButton);
 	row->addStretch(1);
 	layout->addLayout(row);
 
 	QHBoxLayout* row2 = new QHBoxLayout();
-	QPushButton* importButton = new QPushButton(QString::fromUtf8("가져오기..."), this);
-	QPushButton* exportButton = new QPushButton(QString::fromUtf8("내보내기..."), this);
-	QPushButton* clearButton = new QPushButton(QString::fromUtf8("목록 비우기"), this);
+	QPushButton* importButton = new QPushButton(QCoreApplication::translate("Tempo", "Import…"), this);
+	QPushButton* exportButton = new QPushButton(QCoreApplication::translate("Tempo", "Export…"), this);
+	QPushButton* clearButton = new QPushButton(QCoreApplication::translate("Tempo", "Clear list"), this);
 	row2->addWidget(importButton);
 	row2->addWidget(exportButton);
 	row2->addStretch(1);
@@ -188,7 +230,7 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 				err.clear();
 			}
 		} else if (!bgm || !bgm->isGba()) {
-			err = "게임이 실행 중일 때 재생할 수 있습니다.";
+			err = QCoreApplication::translate("Tempo", "Start a game to preview sounds.").toStdString();
 		} else if (m_preview.play(bgm->rom(), bgm->liveMirror(), key.toStdString(), err)) {
 			err.clear();
 		}
@@ -236,7 +278,7 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 			QLineEdit* edit = new QLineEdit(m_table);
 			const QString label = QString::fromStdString(cat->Label(key.toStdString()));
 			edit->setText(label.isEmpty() ? m_table->item(r, col)->text() : label);
-			edit->setPlaceholderText(QString::fromUtf8("비우면 원래 이름"));
+			edit->setPlaceholderText(QCoreApplication::translate("Tempo", "Leave blank to restore the original name."));
 			m_editing = true;
 			m_table->setCellWidget(r, col, edit);
 			edit->setFocus();
@@ -332,14 +374,24 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 		if (!cat) {
 			return;
 		}
-		const QString path = QFileDialog::getOpenFileName(this, QString::fromUtf8("소리 분류 가져오기"), QString(),
-		                                                  QString::fromUtf8("소리 분류 (*.txt);;모든 파일 (*)"));
+		const QString path = QFileDialog::getOpenFileName(this, QCoreApplication::translate("Tempo", "Import…"), QString(),
+		                                                  QCoreApplication::translate("Tempo", "Sound catalog") + QStringLiteral(" (*.txt);;") + QCoreApplication::translate("Tempo", "All files") + QStringLiteral(" (*)"));
 		if (path.isEmpty()) {
 			return;
 		}
+		QFile file(path);
+		if (!file.open(QIODevice::ReadOnly)) {
+			QMessageBox::warning(this, windowTitle(), QCoreApplication::translate("Tempo", "Cannot open the file."));
+			return;
+		}
+		const auto data = file.readAll();
+		if (file.error() != QFileDevice::NoError) {
+			QMessageBox::warning(this, windowTitle(), file.errorString());
+			return;
+		}
 		std::string err;
-		if (!cat->ImportFrom(path.toStdString(), err)) {
-			QMessageBox::warning(this, windowTitle(), QString::fromStdString(err));
+		if (!cat->ImportText(data.toStdString(), err)) {
+			QMessageBox::warning(this, windowTitle(), QCoreApplication::translate("Tempo", "This catalog belongs to another game."));
 		}
 		refresh(true);
 	});
@@ -350,13 +402,13 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 		}
 		const std::string code = cat->GameCode();
 		const QString name = QString::fromStdString(code.empty() ? std::string("sounds") : code) + QString::fromUtf8(".txt");
-		const QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8("소리 분류 내보내기"), name,
-		                                                  QString::fromUtf8("소리 분류 (*.txt)"));
+		const QString path = QFileDialog::getSaveFileName(this, QCoreApplication::translate("Tempo", "Export…"), name,
+		                                                  QCoreApplication::translate("Tempo", "Sound catalog") + QStringLiteral(" (*.txt)"));
 		if (path.isEmpty()) {
 			return;
 		}
 		if (!cat->ExportTo(path.toStdString())) {
-			QMessageBox::warning(this, windowTitle(), QString::fromUtf8("파일을 쓸 수 없습니다."));
+			QMessageBox::warning(this, windowTitle(), QCoreApplication::translate("Tempo", "Cannot write the file."));
 		}
 	});
 	connect(clearButton, &QPushButton::clicked, this, [this]() {
@@ -374,15 +426,15 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 		if (m_preview.isPlaying()) {
 			const bool paused = m_preview.isPaused();
 			const double sec = m_playElapsed + (paused ? 0 : (QDateTime::currentMSecsSinceEpoch() - m_playStartMs) / 1000.0);
-			QString t = (paused ? QString::fromUtf8("일시정지: %1 — %2초") : QString::fromUtf8("재생 중: %1 — %2초"))
+			QString t = (paused ? (QCoreApplication::translate("Tempo", "Paused") + QStringLiteral(" — %1 — %2 s")) : (QCoreApplication::translate("Tempo", "Playing") + QStringLiteral(" — %1 — %2 s")))
 			                .arg(m_playingName)
 			                .arg(sec, 0, 'f', 1);
 			if (m_playLength > 0) {
-				t += QString::fromUtf8(" / 약 %1초").arg(m_playLength, 0, 'f', 1);
+				t += QStringLiteral(" / ≈ %1 s").arg(m_playLength, 0, 'f', 1);
 			}
 			m_playing->setText(t);
 		} else {
-			m_playing->setText(m_playingName.isEmpty() ? QString() : QString::fromUtf8("재생 끝: %1").arg(m_playingName));
+			m_playing->setText(m_playingName.isEmpty() ? QString() : (QCoreApplication::translate("Tempo", "Finished") + QStringLiteral(" — %1")).arg(m_playingName));
 		}
 	});
 	m_timer->start(300);
@@ -393,7 +445,7 @@ FfSoundCatalogDialog::FfSoundCatalogDialog(QWidget* parent, Hooks hooks)
 }
 
 void FfSoundCatalogDialog::updatePlayButton() {
-	const QString text = m_preview.isPlaying() && !m_preview.isPaused() ? QString::fromUtf8("일시정지") : QString::fromUtf8("재생");
+	const QString text = m_preview.isPlaying() && !m_preview.isPaused() ? QCoreApplication::translate("Tempo", "Pause") : QCoreApplication::translate("Tempo", "Play");
 	if (m_playButton->text() != text) {
 		m_playButton->setText(text);
 	}
@@ -445,11 +497,11 @@ void FfSoundCatalogDialog::refresh(bool force) {
 		item(Col_Order)->setData(Qt::DisplayRole, (int) s.order + 1);
 		item(Col_Type)->setText(typeName(s.type));
 		// 사용자가 붙인 이름이 있으면 그것을, 원래 이름은 풍선 도움말로
-		item(Col_Name)->setText(QString::fromStdString(s.label.empty() ? s.name : s.label));
-		item(Col_Name)->setToolTip(s.label.empty() ? QString::fromUtf8("두 번 클릭하면 이름을 바꿀 수 있습니다")
-		                                           : QString::fromUtf8("원래 이름: %1").arg(QString::fromStdString(s.name)));
-		item(Col_Auto)->setText(QString::fromUtf8(SoundCatalog::KindName(s.auto_kind)));
-		item(Col_User)->setText(s.user_kind == SoundCatalog::Kind_Auto ? QString::fromUtf8("-") : QString::fromUtf8(SoundCatalog::KindName(s.user_kind)));
+		item(Col_Name)->setText(s.label.empty() ? soundName(s.name) : QString::fromStdString(s.label));
+		item(Col_Name)->setToolTip(s.label.empty() ? QCoreApplication::translate("Tempo", "Double-click to rename.")
+		                                           : (QCoreApplication::translate("Tempo", "Original name") + QStringLiteral(" — %1")).arg(soundName(s.name)));
+		item(Col_Auto)->setText(kindLabel(s.auto_kind));
+		item(Col_User)->setText(s.user_kind == SoundCatalog::Kind_Auto ? QString::fromUtf8("-") : kindLabel(s.user_kind));
 		item(Col_Volume)->setText(QString::fromUtf8("%1 %").arg(s.volume));
 		item(Col_Count)->setData(Qt::DisplayRole, s.count);
 		item(Col_Key)->setText(QString::fromStdString(s.key));
@@ -469,16 +521,17 @@ void FfSoundCatalogDialog::updateMode() {
 	BgmReplacer* bgm = m_hooks.bgm ? m_hooks.bgm() : nullptr;
 	QString game;
 	if (!cat || cat->GameCode().empty() || !bgm || (!bgm->isGba() && !bgm->gbDriver())) {
-		game = QString::fromUtf8("(게임 없음, 또는 소리를 알아볼 수 없는 게임)");
+		m_status->setText(QCoreApplication::translate("Tempo", "No game or unsupported audio."));
+		return;
 	} else {
 		game = QString::fromStdString(cat->GameTitle() + " [" + cat->GameCode() + "]");
 	}
 	QString text;
 	if (isActiveWindow()) {
-		text = game + QString::fromUtf8(" — 일시정지 중. 에뮬레이터 창을 누르면 게임이 진행되며 나오는 소리를 모읍니다.\n분류는 바로 저장됩니다: ") +
-		       QString::fromStdString(cat ? cat->StoragePath() : std::string());
+		text = game + QStringLiteral(" — ") + QCoreApplication::translate("Tempo", "Paused. Return to the game window to collect sounds. Changes are saved here") + QStringLiteral("\n") +
+		       QString::fromStdString(cat->StoragePath());
 	} else {
-		text = game + QString::fromUtf8(" — 수집 중. 이 창을 누르면 게임이 일시정지됩니다.");
+		text = game + QStringLiteral(" — ") + QCoreApplication::translate("Tempo", "Collecting sounds. Select this window to pause the game.");
 	}
 	if (m_status->text() != text) {
 		m_status->setText(text);

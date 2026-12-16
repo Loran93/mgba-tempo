@@ -10,6 +10,8 @@
 
 struct EngineConfig {
     int outRate = 48000;
+    float psgGain = 1.0f;
+    bool trackGroups = false;
     int samplesPerVBlank = 224;  // SoundInfo.pcmSamplesPerVBlank (13379Hz 기준 224)
     int dmaPeriod = 7;           // SoundInfo.pcmDmaPeriod
     int maxChans = 12;           // SoundInfo.maxChans
@@ -42,7 +44,7 @@ public:
     void volumeControl(uint16_t trackBits, uint16_t volume);
 
     // outRate 기준 스테레오 인터리브 float 출력
-    void render(float* out, int frames);
+    void render(float* out, int frames, float noiseGain = 1.0f);
 
 private:
     struct Tone {
@@ -113,6 +115,9 @@ private:
         double sweepTimer = 0;
         uint16_t lfsr = 0x7FFF;
         double noiseAcc = 0;
+        float noiseLevel = 1.0f;
+        float noiseWeight = 0.0f;
+        int noiseRun = 0;
         uint8_t wave[32] = {0};
     };
 

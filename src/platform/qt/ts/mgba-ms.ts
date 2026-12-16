@@ -5253,6 +5253,10 @@ Download size: %3</source>
         <source>Super Game Boy borders</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Kelantangan kesan bunyi:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6514,6 +6518,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>Meta</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Kekalkan muzik pada 1×</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Jeda maju pantas semasa babak video</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Kekalkan kesan bunyi pada 1×</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Baca urutan audio daripada RAM</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Katalog bunyi…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>Rakam TAS</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>Mainkan TAS</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>Hentikan TAS</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Gantikan %1?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Katalog bunyi</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Lagu</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Laungan</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Kesan bunyi</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Lain-lain</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Automatik (lalai)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Belum dimainkan</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Audio asal</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Muzik</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Jingel atau dialog</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Babak video</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Susunan</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Jenis</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nama</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Dikesan</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Pilihan manual</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Kelantangan</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Bilangan main</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Main</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Henti</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Jeda</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Tetapkan semula</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategori</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Import…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Eksport…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Kosongkan senarai</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Semua laungan</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Semua fail</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Sedang dimainkan</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>Dijeda</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Selesai</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>Kelantangan asal ialah 100%. Maksimum 200%.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>Mulakan permainan untuk mendengar bunyi.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>Biarkan kosong untuk memulihkan nama asal.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>Tidak dapat menulis fail.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Klik dua kali untuk menamakan semula.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Nama asal</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Tiada permainan atau audio tidak disokong.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>Dijeda. Kembali ke tetingkap permainan untuk mengumpul bunyi. Perubahan disimpan di sini</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Sedang mengumpul bunyi. Pilih tetingkap ini untuk menjeda permainan.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>Tidak dapat membuka peranti audio.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>Lagu tidak ditemui dalam ROM.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>Aktifkan bacaan RAM, tetapkan laungan kepada 1× dan mainkan satu laungan dalam permainan.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>ID bunyi tidak dikenali.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>Jadual bunyi tidak ditemui.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>Tidak dapat membuka fail.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Katalog ini untuk permainan lain.</translation>
     </message>
 </context>
 </TS>

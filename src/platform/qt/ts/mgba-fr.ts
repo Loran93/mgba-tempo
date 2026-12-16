@@ -5280,6 +5280,10 @@ Taille du téléchargement&#xa0;:&#xa0;%3</translation>
         <source>Default sprite colors 2:</source>
         <translation>Couleurs par défaut de la sprite n°2 :</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Volume des effets sonores :</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6541,6 +6545,237 @@ Taille du téléchargement&#xa0;:&#xa0;%3</translation>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>Méta/Super</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Garder la musique à 1×</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Suspendre l’avance rapide pendant les cinématiques</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Garder les effets sonores à 1×</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Lire les séquences audio en RAM</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Catalogue des sons…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>Enregistrer un TAS</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>Lire un TAS</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>Arrêter le TAS</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Remplacer %1 ?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Catalogue des sons</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Piste</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Cri</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Effet sonore</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Autre</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Automatique (par défaut)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Pas encore entendu</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Son original</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Musique</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Jingle ou dialogue</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Cinématique</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Ordre</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Détection</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Choix manuel</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Lectures</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Lire</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Arrêter</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Réinitialiser</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Catégorie</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importer…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Exporter…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Vider la liste</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Tous les cris</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Tous les fichiers</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Lecture</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>En pause</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Terminé</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>Le volume d’origine est de 100 %. Maximum 200 %.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>Lancez un jeu pour écouter les sons.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>Laissez vide pour rétablir le nom d’origine.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>Impossible d’écrire le fichier.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Double-cliquez pour renommer.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Nom d’origine</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Aucun jeu ou audio non pris en charge.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>En pause. Revenez au jeu pour recueillir les sons. Les modifications sont enregistrées ici</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Collecte des sons en cours. Sélectionnez cette fenêtre pour suspendre le jeu.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>Impossible d’ouvrir le périphérique audio.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>Piste introuvable dans la ROM.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>Activez la lecture en RAM, réglez les cris sur 1× et déclenchez un cri dans le jeu.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>Identifiant de son inconnu.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>Table des sons introuvable.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>Impossible d’ouvrir le fichier.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Ce catalogue concerne un autre jeu.</translation>
     </message>
 </context>
 </TS>

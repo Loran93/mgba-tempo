@@ -8,12 +8,17 @@
 #include <iterator>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
 constexpr uint32_t STATUS_PAUSE = 0x80000000u;
 constexpr uint32_t STATUS_TRACK = 0x0000FFFFu;
 constexpr uint32_t TRACK_SIZE = 0x50;
 constexpr double kGbaFps = 59.7275;
+// Preserve rapid text/footstep rhythms, but do not stretch the silence
+// between independent one-shots to the duration of a whole game turn.
+constexpr double kSeparateEventSeconds = 0.20;
+constexpr double kAttackGuardSeconds = 0.05;
 constexpr double kRepeatWindow = 3.0;  // 이보다 긴 간격(게임 시간, 초)은 되풀이로 보지 않는다
 constexpr double kShortLoopSeconds = 3.0;
 }  // namespace
@@ -59,70 +64,6 @@ SoundInfoSnapshot readSoundInfo(GbaBus& bus) {
     s.dmaPeriod = bus.r8(p + 0x0B);
     s.samplesPerVBlank = (int) bus.r32(p + 0x10);
     return s;
-}
-
-void muteBgmTracks(GbaBus& bus, uint32_t info) {
-    uint8_t n = bus.r8(info + 8);
-    uint32_t tracks = bus.r32(info + 0x2C);
-    if (n > 16) n = 16;
-    for (uint8_t i = 0; i < n; ++i) {
-        uint32_t t = tracks + i * TRACK_SIZE;
-        uint8_t flags = bus.r8(t);
-        if (!(flags & 0x80)) continue;
-        bus.w8(t + 0x12, 0);  // vol
-        bus.w8(t + 0x13, 0);  // volX
-        bus.w8(t, (uint8_t) (flags | 0x03));  // MPT_FLG_VOLCHG
-    }
-}
-
-void restartGameSong(GbaBus& bus, uint32_t info) {
-    // m4a MPlayStart 와 같은 순서: 트랙을 멈추고(TrackStop) 곡 머리의 트랙 위치부터 다시 시작하게 한다.
-    // 트랙 초기화(볼륨 등)는 게임의 MPlayMain 이 MPT_FLG_START 를 보고 한다
-    const uint32_t header = bus.r32(info);
-    if (header < 0x08000000u || header >= 0x0A000000u) return;
-    auto w16 = [&](uint32_t a, uint16_t v) {
-        bus.w8(a, (uint8_t) v);
-        bus.w8(a + 1, (uint8_t) (v >> 8));
-    };
-    auto w32 = [&](uint32_t a, uint32_t v) {
-        w16(a, (uint16_t) v);
-        w16(a + 2, (uint16_t) (v >> 16));
-    };
-    const uint8_t songTracks = bus.r8(header);
-    uint8_t n = bus.r8(info + 8);
-    if (n > 16) n = 16;
-    const uint32_t tracks = bus.r32(info + 0x2C);
-    for (uint8_t i = 0; i < n; ++i) {
-        const uint32_t t = tracks + i * TRACK_SIZE;
-        if (bus.r8(t) & 0x80) {  // TrackStop
-            uint32_t chan = bus.r32(t + 0x20);
-            for (int guard = 0; chan && guard < 32; ++guard) {
-                const uint8_t flags = bus.r8(chan);
-                if (flags) {
-                    // GB 음원 채널은 게임이 끄도록 정지 표시만, 다이렉트 사운드 채널은 바로 끈다
-                    bus.w8(chan, (bus.r8(chan + 1) & 0x07) ? (uint8_t) (flags | 0x40) : 0);
-                }
-                w32(chan + 0x2C, 0);           // track
-                chan = bus.r32(chan + 0x34);  // nextChannelPointer
-            }
-            w32(t + 0x20, 0);  // chan
-        }
-        if (i < songTracks) {
-            bus.w8(t, 0xC0);                                 // MPT_FLG_EXIST | MPT_FLG_START
-            w32(t + 0x40, bus.r32(header + 8 + 4u * i));  // cmdPtr
-        } else {
-            bus.w8(t, 0);
-        }
-    }
-    w32(info + 4, 0);                       // status
-    bus.w8(info + 9, bus.r8(header + 2));   // priority
-    w32(info + 0x0C, 0);                    // clock
-    w16(info + 0x1C, 150);                  // tempoD
-    w16(info + 0x1E, 0x100);                // tempoU
-    w16(info + 0x20, 150);                  // tempoI
-    w16(info + 0x22, 0);                    // tempoC
-    w16(info + 0x24, 0);                    // fadeOI
-    w32(info + 0x30, bus.r32(header + 4));  // tone
 }
 
 bool isLoopingSong(const Rom& rom, uint32_t header) {
@@ -389,9 +330,36 @@ bool isMusicSong(const Rom& rom, uint32_t header) {
     return n >= 4 || isLoopingSong(rom, header);
 }
 
-bool BgmMultiMirror::locate(GbaBus& bus, const std::vector<MPlayTableCandidate>& cands) {
+// Some sequence drivers keep track groups instead of MusicPlayerInfo.
+// Require the whole table to agree with RAM and every active ROM sequence.
+// This layout must never be passed to the standard player write helpers.
+static bool validGroup(const Rom& rom, GbaBus& bus, uint32_t info, uint32_t vars, unsigned capacity) {
+    auto ram = [](uint32_t addr, unsigned size) {
+        return !(addr & 3) && ((addr >= 0x02000000 && addr <= 0x02040000 - size) ||
+                               (addr >= 0x03000000 && addr <= 0x03008000 - size));
+    };
+    if (!capacity || capacity > 16 || !ram(info, 64) || !ram(vars, capacity * 80)) return false;
+    if (bus.r8(info + 5) != capacity || bus.r32(info + 0x18) != vars) return false;
+    if (!(bus.r8(info) & 2)) return true;
+    const unsigned count = bus.r8(info + 1);
+    const uint32_t h = bus.r32(info + 0x10);
+    if (!count || count > capacity || !rom.valid(h, 8 + count * 4) || rom.u8(h) != count) return false;
+    if (!rom.valid(rom.u32(h + 4), 12) || rom.u32(h + 4) != bus.r32(info + 0x14)) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        if (!rom.valid(rom.u32(h + 8 + i * 4), 1)) return false;
+    }
+    return true;
+}
+
+bool BgmMultiMirror::locate(GbaBus& bus, const std::vector<MPlayTableCandidate>& cands, int groupSamples) {
     std::lock_guard<std::mutex> lk(mtx_);
+    continueMusic_ = nativeOnly_ = false;
+    musicDelay_.clear();
+    backingGain_ = 1.0f;
+    duckHold_ = 0;
+    groupSamples_ = 0;
     players_.clear();
+    for (auto& tail : tails_) tail = Tail{};
     for (const auto& c : cands) {
         const MPlayEntry& e0 = c.entries[0];
         if (!isPlayerInfoValid(bus, e0.info)) continue;
@@ -433,25 +401,67 @@ bool BgmMultiMirror::locate(GbaBus& bus, const std::vector<MPlayTableCandidate>&
         }
         return !players_.empty();
     }
+    if (groupSamples < 16 || groupSamples > 1024) return false;
+    for (const auto& c : cands) {
+        if (c.entries.size() < 2) continue;
+        bool active = false;
+        for (const auto& e : c.entries) {
+            if (!validGroup(*rom_, bus, e.info, e.tracks, e.numTracks)) {
+                active = false;
+                break;
+            }
+            active |= (bus.r8(e.info) & 2) != 0;
+        }
+        if (!active) continue;
+        groupSamples_ = groupSamples;
+        for (const auto& e : c.entries) {
+            Player p;
+            p.info = e.info;
+            p.variables = e.tracks;
+            p.capacity = e.numTracks;
+            p.se = e.numTracks < 4;
+            p.eng.reset(new Mp2kEngine(rom_));
+            p.eng->configure(playerConfig());
+            p.mirror.reset(new BgmMirror(*p.eng));
+            players_.push_back(std::move(p));
+        }
+        return true;
+    }
     return false;
 }
 
 bool BgmMultiMirror::stillValid(GbaBus& bus) const {
     for (const auto& p : players_) {
-        if (!isPlayerInfoValid(bus, p.info)) return false;
+        if (grouped() ? !validGroup(*rom_, bus, p.info, p.variables, p.capacity)
+                     : !isPlayerInfoValid(bus, p.info)) return false;
     }
     return !players_.empty();
 }
 
 void BgmMultiMirror::reset() {
     std::lock_guard<std::mutex> lk(mtx_);
+    continueMusic_ = nativeOnly_ = false;
+    musicDelay_.clear();
+    backingGain_ = 1.0f;
+    duckHold_ = 0;
+    groupSamples_ = 0;
     players_.clear();
+    for (auto& tail : tails_) tail = Tail{};
     repeat_.clear();
     cutscene_ = false;
-    psgMask_ = 0;
 }
 
 void BgmMultiMirror::stopAll() {
+    std::lock_guard<std::mutex> lk(mtx_);
+    stopAllLocked();
+}
+
+void BgmMultiMirror::stopAllLocked() {
+    continueMusic_ = nativeOnly_ = false;
+    musicDelay_.clear();
+    backingGain_ = 1.0f;
+    duckHold_ = 0;
+    for (auto& tail : tails_) tail.remaining = 0;
     for (auto& p : players_) {
         p.eng->stop();
         p.mirror->reset();
@@ -459,34 +469,54 @@ void BgmMultiMirror::stopAll() {
         p.music = false;
         p.kind = p.engKind = Kind_Sound;
         p.orphan = p.gameDone = false;
-        p.seOn = false;
+        p.seOn = p.cry = false;
         p.seHeader = p.seClock = 0;
+        p.carriedMusic = false;
+        p.carriedSong = 0;
+        p.groupPending = p.lastGroupEffect = 0;
+        p.groupReleaseUntil = 0;
         p.seLive = 0;
         p.seStopping = false;
         p.musicHeader = p.musicClock = 0;
     }
     repeat_.clear();
     cutscene_ = false;
-    psgMask_ = 0;
 }
 
-void BgmMultiMirror::releaseMute(GbaBus& bus) {
-    std::lock_guard<std::mutex> lk(mtx_);
-    for (const auto& p : players_) {
-        if (!p.music) continue;
-        const BgmSnapshot s = readBgm(bus, p.info);
-        if (s.header && !(s.status & STATUS_PAUSE) && (s.status & STATUS_TRACK)) restartGameSong(bus, p.info);
+EngineConfig BgmMultiMirror::playerConfig() const {
+    EngineConfig config = cfg_;
+    if (grouped()) {
+        config.samplesPerVBlank = groupSamples_;
+        // The grouped output boost compensates for PCM only. PSG levels
+        // already use the console scale and must retain their normal gain.
+        config.psgGain = 1.0f / GroupPcmGain;
+        config.trackGroups = true;
     }
-    stopAll();
+    return config;
 }
 
 void BgmMultiMirror::configure(const EngineConfig& cfg) {
     std::lock_guard<std::mutex> lk(mtx_);
+    if (cfg_.outRate != cfg.outRate) {
+        // Keep elapsed audio time consistent across device rate changes.
+        const double ratio = double(cfg.outRate) / cfg_.outRate;
+        auto rescale = [ratio](uint64_t& sample) { sample = std::llround(sample * ratio); };
+        rescale(outputFrames_);
+        for (auto& entry : repeat_) rescale(entry.second.lastPlaySample);
+        for (auto& p : players_) {
+            rescale(p.seStartSample);
+            rescale(p.seStopSample);
+            rescale(p.groupReleaseUntil);
+        }
+    }
     cfg_ = cfg;
+    backingGain_ = 1.0f;
+    duckHold_ = 0;
+    for (auto& tail : tails_) tail = Tail{};
     for (auto& p : players_) {
         uint32_t song = p.eng->currentSong();
-        p.eng->configure(cfg);
-        if (song && p.music) p.eng->start(song);
+        p.eng->configure(playerConfig());
+        if (song && (p.music || grouped())) p.eng->start(song);
     }
 }
 
@@ -522,59 +552,284 @@ bool BgmMultiMirror::isSfxSong(uint32_t header) {
     return classify(header) == Kind_Sound && !isLoopingSong(*rom_, header);
 }
 
-void BgmMultiMirror::onSeFrame(GbaBus& bus, Player& p, bool mute) {
-    const BgmSnapshot s = readBgm(bus, p.info);
-    if (s.header != p.header) {
+void BgmMultiMirror::onSeFrame(GbaBus& bus, Player& p, const BgmSnapshot& s) {
+    // RAM headers are reused. An idle player can still point at an old
+    // cry after a state load. MPlayStart sets status to zero before tick 1.
+    const bool ram = isRamSong(s.header);
+    if (p.extra && !p.music && ram && (s.status & STATUS_PAUSE)) {
+        p.seHeader = p.header = 0;
+        p.seOn = p.cry = false;
+        return;
+    }
+    if (s.header != p.header || (ram && s.clock < p.seClock)) {
         const bool recheck = p.header == 0xFFFFFFFEu;  // 사용자 지정이 바뀌어 다시 보는 것 (새로 나온 소리가 아님)
         p.header = s.header;
+        p.cry = p.extra && ram && isCrySequence(bus, s.header);
         lookupUser(p, s.header, classify(s.header), !recheck);
         p.seOn = wantSe(p, bus, s.header);
+        // Small players can also host an ambient loop or a fanfare. The
+        // number of tracks alone does not determine the sequence type.
+        const bool music = !p.seOn && !ram && p.user == SoundCatalog::Kind_Auto &&
+                           classify(s.header) != Kind_Sound;
+        if (p.music || music) {
+            p.eng->stop();
+            p.mirror->reset();
+            p.seLive = p.seHeader = p.carriedSong = 0;
+            p.seStopping = false;
+            p.engKind = music ? classify(s.header) : Kind_Sound;
+            p.music = music;
+        }
+    }
+    if (p.music) {
+        p.mirror->update(s);
+        return;
     }
     // 대체하지 않는 소리로 바뀌어도, 재생기에서 나오던 효과음은 끝까지 둔다
     if (!p.seOn) {
         p.seHeader = 0;
-        if (mute) applyNativeGain(bus, p, p.gain);
         return;
     }
-    p.scaled = false;
-    seStep(bus, p, s, mute);
+    seStep(bus, p, s);
 }
 
 // 효과음 하나를 대체 중인 플레이어의 한 프레임 (효과음용·음악용 플레이어 공통)
-void BgmMultiMirror::seStep(GbaBus& bus, Player& p, const BgmSnapshot& s, bool mute) {
-    if (mute) muteBgmTracks(bus, p.info);
+void BgmMultiMirror::seStep(GbaBus& bus, Player& p, const BgmSnapshot& s) {
     // 게임이 소리를 새로 냈는지: 다른 소리이거나, 같은 소리를 다시 냄(MPlayStart 가 clock 을 0 으로 되돌림)
-    const bool started = s.header != p.seHeader || s.clock < p.seClock;
+    const bool retrigger = s.header == p.seHeader && s.clock < p.seClock;
+    const bool started = s.header != p.seHeader || retrigger;
     p.seHeader = s.header;
     p.seClock = s.clock;
-    if (started) seStarted_ = true;
     if (!started) return;
+    // When effects follow game speed, also follow each retrigger and stop.
+    if (!grouped() && !sfx1x_) {
+        startSe(bus, p, s.header);
+        p.seLive = s.header;
+        p.seStartFrame = frame_;
+        p.seStartSample = outputFrames_;
+        p.seStopping = false;
+        if (effectObserver) effectObserver(s.header);
+        return;
+    }
     const bool sounding = p.eng->currentSong() && !p.eng->finished();
-    // 재생기에서 다른 효과음이 아직 울리는 동안 새로 낸 소리는 건너뛴다 (배속 중에 끊겨 들리지 않게)
-    if (sounding && p.seLive != s.header) return;
+    const bool overlap = sounding && p.seLive != s.header;
+    // A reused slot is not a duplicate. Only overlap finite ROM effects.
+    if (overlap && (!p.seLive || isRamSong(p.seLive) || isRamSong(s.header))) return;
+    if (overlap && (selfLoopSeconds(p.seLive) > 0 || selfLoopSeconds(s.header) > 0)) {
+        // A confirmed new sequence in a grouped player supersedes its
+        // previous loop. Never wait for the repeat timeout on this path.
+        if (!grouped() || !p.seStopping) return;
+    }
     // 스스로 반복하는 소리(경고음 등)를 게임이 다시 틀었는데 재생기에서 아직 반복 중이면 그대로 이어 간다 (간격이 1배속)
     if (sounding && p.seLive == s.header && selfLoopSeconds(s.header) > 0) {
         p.seStopping = false;
         return;
     }
-    // 같은 소리를 되풀이: 게임 안 간격만큼 실제 시간이 지났을 때만 처음부터 다시 낸다 (되풀이 간격이 1배속)
-    if (!allowRepeat(s.header)) return;
+    if (retrigger && !isRamSong(s.header) && !selfLoopSeconds(s.header)) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (queuePulse(p, s.header)) return;
+    }
+    // Keep rapid bursts at 1x while allowing distinct actions to retrigger.
+    // A cry header is a mutable slot, not a sound ID. Snapshot each restart.
+    std::lock_guard<std::mutex> lk(mtx_);
+    // A confirmed intervening attack on the same player separates
+    // A-B-A from an uninterrupted burst of A. Ignore queued requests.
+    const bool alternating = groupedFastForward() && p.lastGroupEffect && p.lastGroupEffect != s.header;
+    if (!p.cry && !allowRepeat(s.header, true, alternating ? p.info : 0)) return;
+    if (grouped()) {
+        p.lastGroupEffect = s.header;
+        repeat_[s.header].lastGroupPlayer = p.info;
+    }
+    // An accepted retrigger can still interrupt the previous attack at 4x.
+    // The repeat filter above continues to handle rapid text bursts.
+    if (overlap && grouped() && selfLoopSeconds(p.seLive) > 0) {
+        // Use the existing tail fade to release the loop without a click.
+        p.seStopSample = outputFrames_ + std::max(1, cfg_.outRate / 200);
+    }
+    if (overlap || (sounding && p.seStopping && !isRamSong(s.header))) preserveTail(p);
     startSe(bus, p, s.header);
+    if (effectObserver) effectObserver(s.header);
+    p.seGain = p.gain;
     p.seLive = s.header;
     p.seStartFrame = frame_;
-    p.seStartWall = std::chrono::steady_clock::now();
+    p.seStartSample = outputFrames_;
     p.seStopping = false;
 }
 
-bool BgmMultiMirror::allowRepeat(uint32_t header) {
+// Called with the mixer locked. Leave the old effect at its current sample
+// position and give the new one a free engine, without queuing any latency.
+void BgmMultiMirror::preserveTail(Player& p) {
+    const bool jingle = p.engKind == Kind_Jingle && p.orphan;
+    if (!jingle && !p.seStopping) return;
+    const uint64_t now = outputFrames_;
+    if (!jingle && p.seStopSample <= now) return;
+    Tail& tail = detachVoice(p);
+    tail.jingle = jingle;
+    tail.remaining = jingle ? 12 * cfg_.outRate :
+        int(std::min<uint64_t>(p.seStopSample - now, 2 * cfg_.outRate));
+}
+
+BgmMultiMirror::Tail& BgmMultiMirror::detachVoice(Player& p) {
+    // Prefer idle voices. Under sustained load replace the shortest remainder.
+    Tail* slot = &tails_[0];
+    for (auto& tail : tails_) {
+        if (tail.remaining < slot->remaining) slot = &tail;
+    }
+    if (!slot->eng) {
+        slot->eng.reset(new Mp2kEngine(rom_));
+        slot->mirror.reset(new BgmMirror(*slot->eng));
+    }
+    slot->eng->stop();
+    slot->eng->configure(playerConfig());
+    const auto si = lastSoundInfo();
+    if (si.valid) slot->eng->setRuntimeParams(si.maxChans, si.masterVolume, si.reverb,
+                                              si.samplesPerVBlank, si.dmaPeriod);
+    slot->mirror->reset();
+    slot->eng.swap(p.eng);
+    slot->mirror.swap(p.mirror);
+    slot->gain = p.seGain;
+    slot->jingle = false;
+    slot->fadeLeft = -1;
+    slot->pulses = {};
+    return *slot;
+}
+
+// The game may restart a short sequence before its decay, using the
+// retriggers themselves to produce a rhythm. Thinning these at fast-forward
+// shortens the whole phrase. Use a separate voice with its own cadence.
+bool BgmMultiMirror::queuePulse(Player& p, uint32_t header) {
+    static const bool legacy = [] {
+        const char* value = std::getenv("FF_AUDIO_LEGACY_BURSTS");
+        return value && value[0] == '1' && !value[1];
+    }();
+    Tail* voice = nullptr;
+    for (auto& tail : tails_) {
+        auto& q = tail.pulses;
+        // Animation timers can alternate adjacent frame counts. Compare
+        // against the first gap so that an irregular sequence cannot drift.
+        const uint32_t gap = frame_ - q.lastFrame;
+        if (tail.remaining && q.owner == p.info && q.header == header &&
+            (gap == q.gap || (!q.click && gap >= 3 && gap + 1 >= q.gap && gap <= q.gap + 1))) {
+            if (gap != q.gap) q.compact = true;
+            voice = &tail;
+            break;
+        }
+    }
+    if (!voice) {
+        if (p.seLive != header || p.eng->finished() || !rom_->valid(header, 8)) return false;
+        const uint32_t gap = frame_ - p.seStartFrame;
+        if (gap < 3 || gap / kGbaFps >= kSeparateEventSeconds) return false;
+        const int period = int(std::lround(gap * cfg_.outRate / kGbaFps));
+        const uint64_t played = outputFrames_ - p.seStartSample;
+        if (played >= period * 0.8) return false; // normal speed
+        const double duration = songSeconds(*rom_, header);
+        // Preserve the established cadence for regular short sequences.
+        // For longer decays, allow a nominal 60 Hz two-period boundary
+        // without extending this tolerance to short UI clicks.
+        const bool compact = duration > 0.5 || duration * kGbaFps < 2 * gap;
+        if (compact && (duration < kSeparateEventSeconds || duration * 60 < 2 * gap || duration > 0.8)) return false;
+        const bool click = duration < kSeparateEventSeconds;
+        int spacing = compact ? std::min(period, int(played) + cfg_.outRate / 24) : period;
+        if (!legacy && !click) {
+            // Use the frontend target: audio callbacks may arrive in batches.
+            // With no target, infer the ratio from rendered frames instead.
+            const double speed = playbackSpeed_ > 0 ? playbackSpeed_ :
+                double(period) / std::max<uint64_t>(1, played);
+            if (speed <= 1.05) return false;
+            // Keep a single cadence for this voice, even as the queue fills.
+            // Limit the extra delay contributed by each repeat to 50 ms.
+            const double cadence = 1.0 + (speed - 1.0) * 0.25;
+            spacing = std::max(1, int(std::lround(std::min(period / cadence,
+                period / speed + cfg_.outRate / 20.0))));
+        }
+        voice = &detachVoice(p);
+        voice->pulses = {p.info, header, frame_, gap, spacing,
+                         std::max(0, spacing - int(played)), 0, compact, click};
+        p.seLive = 0;
+        p.seStopping = false;
+    }
+    auto& q = voice->pulses;
+    q.lastFrame = frame_;
+    // At saturation, omit a redundant repeat instead of accelerating
+    // pending attacks. Impacts and unrelated voices never wait here.
+    const int queued = q.untilNext + q.pending * q.period;
+    // Short clicks retain exact-gap matching and the previous 750 ms cap.
+    const int budget = q.click ? cfg_.outRate * 3 / 4 :
+                       !legacy ? cfg_.outRate * 9 / 20 :
+                       q.compact ? cfg_.outRate / 8 : cfg_.outRate * 11 / 20;
+    if (legacy && !q.click && queued > budget) {
+        const int minimum = std::max(cfg_.outRate / 50, int(std::lround(q.gap * cfg_.outRate / (4 * kGbaFps))));
+        const int target = q.compact ? budget : cfg_.outRate / 3;
+        q.period = std::min(q.period, std::max(minimum, target / (q.pending + 1)));
+        q.untilNext = std::min(q.untilNext, q.period);
+    }
+    const int delay = q.untilNext + q.pending * q.period;
+    if (delay <= budget) {
+        ++q.pending;
+        voice->remaining = delay + cfg_.outRate;
+    }
+    return true;
+}
+
+bool BgmMultiMirror::allowRepeat(uint32_t header, bool effect, uint32_t alternatingPlayer) {
     Repeat& r = repeat_[header];
-    const auto now = std::chrono::steady_clock::now();
     const double gameGap = (double) (frame_ - r.lastTrigFrame) / kGbaFps;
     const bool repeat = r.played && frame_ >= r.lastTrigFrame && gameGap <= kRepeatWindow;
     r.lastTrigFrame = frame_;
-    if (repeat && std::chrono::duration<double>(now - r.lastPlay).count() < gameGap * 0.9) return false;
+    // ROM sequences are immutable. Parse each at most once in this filter.
+    const auto durationSeconds = [&]() {
+        if (r.duration < 0) r.duration = songSeconds(*rom_, header);
+        return r.duration;
+    };
+    // Long one-shots may alternate between players or survive as tails.
+    // Compare with the last audible start, not the last rejected trigger.
+    // Never queue a late start or suppress an effect after it has ended.
+    // Experimental since Beta 11. Keep an independent A/B control (TAS.md).
+    static const bool filterLongEffects = [] {
+        const char* off = std::getenv("FF_AUDIO_DISABLE_LONG_REPEAT");
+        return !(off && off[0] == '1' && !off[1]);
+    }();
+    if (filterLongEffects && effect && r.played && frame_ > r.lastPlayFrame && !isRamSong(header) &&
+        rom_->valid(header, 8) && !selfLoopSeconds(header)) {
+        const double elapsed = double(outputFrames_ - r.lastPlaySample) / cfg_.outRate;
+        const double original = (frame_ - r.lastPlayFrame) / kGbaFps;
+        if (elapsed < original * 0.75 && elapsed < 2.0) {
+            const double duration = durationSeconds();
+            if (duration >= 2.0 && elapsed < duration * 0.5) {
+                for (const auto& voice : players_) {
+                    if (voice.seLive == header && voice.eng->currentSong() == header &&
+                        !voice.eng->finished() && !voice.eng->paused()) return false;
+                }
+                for (const auto& tail : tails_) {
+                    if (tail.remaining && !tail.jingle && tail.eng->currentSong() == header &&
+                        !tail.eng->finished() && !tail.eng->paused()) return false;
+                }
+            }
+        }
+    }
+    if (repeat) {
+        double minGap = gameGap * 0.9;
+        if (effect && !isRamSong(header) && selfLoopSeconds(header) == 0) {
+            if (gameGap >= kSeparateEventSeconds) {
+                minGap = kAttackGuardSeconds;
+            } else if (gameGap >= 3 / kGbaFps && rom_->valid(header, 8)) {
+                // A short hit followed by at least one silent game frame is
+                // distinct. Keep its attack without delaying the next event.
+                const double duration = durationSeconds();
+                // Bound the exception to short, non-looping one-shots.
+                // Measure in game frames because one device callback may
+                // contain several attacks at high playback speeds.
+                if (alternatingPlayer && alternatingPlayer == r.lastGroupPlayer && duration > 0 && duration <= 0.5 &&
+                    gameGap / playbackSpeed_ >= 0.020) minGap = 0;
+                else if (duration > 0 && duration <= kSeparateEventSeconds / 2 &&
+                    duration + 1 / kGbaFps <= gameGap)
+                    minGap = std::min(kAttackGuardSeconds / 2, duration * 0.4);
+            }
+        }
+        if (outputFrames_ - r.lastPlaySample < minGap * cfg_.outRate) return false;
+    }
     r.played = true;
-    r.lastPlay = now;
+    r.lastPlayFrame = frame_;
+    r.lastPlaySample = outputFrames_;
     return true;
 }
 
@@ -590,8 +845,13 @@ void BgmMultiMirror::seStopCheck(Player& p, const BgmSnapshot& s) {
         return;
     }
     const bool gamePlaying = s.header == p.seLive && !(s.status & STATUS_PAUSE) && (s.status & STATUS_TRACK);
-    const auto now = std::chrono::steady_clock::now();
     if (gamePlaying) {
+        p.seStopping = false;
+        return;
+    }
+    if (!grouped() && !sfx1x_) {
+        p.eng->stop();
+        p.seLive = 0;
         p.seStopping = false;
         return;
     }
@@ -613,11 +873,10 @@ void BgmMultiMirror::seStopCheck(Player& p, const BgmSnapshot& s) {
     }
     if (!p.seStopping) {
         const double gameSec = (double) (frame_ - p.seStartFrame) / kGbaFps;
-        p.seStopAt = p.seStartWall + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                         std::chrono::duration<double>(gameSec));
+        p.seStopSample = p.seStartSample + std::llround(gameSec * cfg_.outRate);
         p.seStopping = true;
     }
-    if (now >= p.seStopAt) {
+    if (outputFrames_ >= p.seStopSample) {
         p.eng->stop();
         p.seLive = 0;
         p.seStopping = false;
@@ -684,34 +943,123 @@ void BgmMultiMirror::cutLaggingJingles(const Player* except) {
     }
 }
 
-void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
-    bool cutscene = false;
-    seStarted_ = false;
-    ++frame_;
-    refreshUser(bus);
+// A loaded sequence can remain queued indefinitely or be replaced
+// before its first tick. Any track can show progress, even if the
+// first track rests. validGroup has checked the track count and spans.
+static bool groupHasAdvanced(const Rom& rom, GbaBus& bus, uint32_t header, uint32_t variables) {
+    const unsigned tracks = rom.u8(header);
+    for (unsigned i = 0; i < tracks; ++i) {
+        const uint32_t track = variables + i * TRACK_SIZE;
+        if (bus.r32(track + 0x24) != rom.u32(header + 8 + i * 4) || bus.r8(track + 2)) return true;
+    }
+    return false;
+}
+
+void BgmMultiMirror::onGroupedFrame(GbaBus& bus) {
+    // Stay on the same timeline only for songs heard during fast forward.
+    static const bool carry = [] {
+        const char* v = std::getenv("FF_AUDIO_CONTINUITY");
+        return !v || v[0] != '0' || v[1];
+    }();
+    const bool fast = groupedFastForward();
+    const bool normal = playbackSpeed_ >= 0.95 && playbackSpeed_ <= 1.05;
+    continueMusic_ = false;
     for (auto& p : players_) {
-        if (note_ && catalog_ && catalog_->Active()) countStart(p, readBgm(bus, p.info));
-        seStopCheck(p, readBgm(bus, p.info));
-        if (p.se) {
-            onSeFrame(bus, p, mute);
-            // 효과음용 플레이어로 내는 소리를 사용자가 연출로 정했으면 나오는 동안 배속을 멈춘다
-            if (p.user == SoundCatalog::Kind_Cutscene) {
-                const BgmSnapshot s = readBgm(bus, p.info);
-                if (s.header && !(s.status & STATUS_PAUSE) && (s.status & STATUS_TRACK)) cutscene = true;
+        const uint8_t flags = bus.r8(p.info);
+        const uint32_t loaded = (flags & 2) ? bus.r32(p.info + 0x10) : 0;
+        const uint32_t header = loaded && groupHasAdvanced(*rom_, bus, loaded, p.variables) ? loaded : 0;
+        if (!p.se) {
+            // A large group can briefly host a finite one-shot. Keep its
+            // original gain and let the engine release it on the output clock.
+            // Clear the observed header so even the same ID can restart.
+            if (!header && fast && !loaded && !p.eng->finished() && p.eng->currentSong()) {
+                if (p.header && isSfxSong(p.header)) {
+                    const double duration = songSeconds(*rom_, p.header);
+                    if (duration > 0 && duration <= 0.5) {
+                        p.groupReleaseUntil = outputFrames_ + cfg_.outRate / 2;
+                        p.header = 0;
+                        p.carriedMusic = false;
+                    }
+                }
+                if (outputFrames_ < p.groupReleaseUntil) continue;
+            }
+            if (p.groupReleaseUntil) {
+                if (!header) p.eng->stop();
+                p.groupReleaseUntil = 0;
+            }
+            // The game fades the whole group outside the ROM sequence.
+            // The accumulator is stale outside a fade, including at startup.
+            p.gain = (flags & 8) ? bus.r16(p.info + 6) / 65535.0f : 1.0f;
+            if (header != p.header) {
+                p.carriedMusic = false;
+                if (header) p.eng->start(header);
+                else p.eng->stop();
+                p.engKind = Kind_Music;
+                p.header = header;
+            }
+            if (!carry || !sfx1x_ || !header || (!normal && !fast)) {
+                p.carriedMusic = false;
+            } else if (fast) {
+                p.carriedMusic = true;
+            } else if (p.carriedMusic) {
+                if (p.eng->finished() || !p.eng->currentSong()) p.carriedMusic = false;
+                else continueMusic_ = true;
             }
             continue;
         }
-        BgmSnapshot s = readBgm(bus, p.info);
+        BgmSnapshot s{};
+        s.header = header;
+        s.status = s.header ? 1 : STATUS_PAUSE;
+        seStopCheck(p, s);
+        if (!loaded) p.seHeader = 0;
+        if (!header) {
+            p.groupPending = loaded;
+            continue;
+        }
+        // An uninterrupted repeat reuses the same header. Reset its
+        // synthetic clock only once the driver executes the new sequence.
+        s.clock = p.groupPending == header ? 0 : p.seClock + 1;
+        p.groupPending = 0;
+        seStep(bus, p, s);
+    }
+}
+
+void BgmMultiMirror::onFrame(GbaBus& bus) {
+    bool cutscene = false;
+    ++frame_;
+    if (grouped()) return onGroupedFrame(bus);
+    refreshUser(bus);
+    nativeOnly_ = false;
+    for (auto& p : players_) {
+        if (note_ && catalog_ && catalog_->Active()) countStart(bus, p, readBgm(bus, p.info));
+        // A paused player can still point to a finished effect after loading a state.
+        const BgmSnapshot current = readBgm(bus, p.info);
+        if (p.header == 0xFFFFFFFFu && (current.status & STATUS_PAUSE)) continue;
+        seStopCheck(p, current);
+        if (p.se) {
+            onSeFrame(bus, p, current);
+            if (!p.seOn && !p.music && current.header && !(current.status & STATUS_PAUSE) &&
+                (current.status & STATUS_TRACK)) nativeOnly_ = true;
+            // 효과음용 플레이어로 내는 소리를 사용자가 연출로 정했으면 나오는 동안 배속을 멈춘다
+            if (p.user == SoundCatalog::Kind_Cutscene && current.header &&
+                !(current.status & STATUS_PAUSE) && (current.status & STATUS_TRACK)) cutscene = true;
+            continue;
+        }
+        const BgmSnapshot& s = current;
         const bool playing = s.header && !(s.status & STATUS_PAUSE) && (s.status & STATUS_TRACK);
         if (s.header != p.header) {
             const bool recheck = p.header == 0xFFFFFFFEu;  // 사용자 지정이 바뀌어 다시 보는 것
             p.header = s.header;
             const int autoKind = classify(s.header);
+            const float previousGain = p.gain;
             lookupUser(p, s.header, autoKind, !recheck);
             const int kind = effectiveKind(autoKind, p.user);
             // 게임이 RAM 에 만든 곡은 음악으로 따라가지 않는다 (지정에 따라 효과음처럼 처음부터 끝까지 낸다)
             // 스스로 반복하는 짧은 소리(경고음 등)는 BGM 으로 정해도 효과음 방식으로 낸다
-            const bool music = (kind == Kind_Music || kind == Kind_Jingle) && !isRamSong(s.header) && !isShortLoop(s.header);
+            // Long, non-looping scores follow the same output clock as looping music.
+            // End them on scene changes instead of queuing the rest as a fanfare.
+            const bool music = (kind == Kind_Music || kind == Kind_Jingle || kind == Kind_Cutscene)
+                               && !isRamSong(s.header) && !isShortLoop(s.header);
             if (!music && jingleLagging(p)) {
                 // 게임은 이 플레이어로 효과음 등을 내기 시작했지만, 팡파레는 1배속으로 끝까지 낸다
                 p.orphan = true;
@@ -722,8 +1070,23 @@ void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
             }
             // 팡파레 전에 나오던 BGM 으로 돌아가는 곡인데 1배속 팡파레가 아직 나오고 있으면,
             // 팡파레를 끝까지 낸 뒤 그 곡을 처음부터 낸다 (1배속으로 할 때 들리는 순서)
-            const bool defer = music && kind == Kind_Music && s.header == jingleBefore_ &&
-                               (jingleLagging(p) || anyJingleLagging(&p));
+            bool defer = music && kind == Kind_Music && s.header == jingleBefore_ &&
+                         (jingleLagging(p) || anyJingleLagging(&p));
+            // A paused backing track may be replaced when a fanfare ends.
+            // Read the other player now since it may be processed later this frame.
+            if (!defer && music && kind == Kind_Music && p.musicHeader == jingleBefore_ && p.eng->paused()) {
+                for (auto& other : players_) {
+                    if (&other == &p || other.engKind != Kind_Jingle || other.orphan ||
+                        !other.eng->currentSong() || other.eng->finished() || other.eng->paused()) continue;
+                    const auto end = readBgm(bus, other.info);
+                    if (end.header == other.eng->currentSong() && end.clock &&
+                        (end.status & STATUS_PAUSE) && !(end.status & STATUS_TRACK)) {
+                        other.gameDone = true;
+                        defer = true;
+                        break;
+                    }
+                }
+            }
             if (music && kind == Kind_Music && !defer) lastMusic_ = s.header;
             if (music && kind == Kind_Jingle) jingleBefore_ = lastMusic_;
             if (defer) {
@@ -731,6 +1094,12 @@ void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
                 p.seLive = 0;
                 p.seStopping = false;
             } else if (music) {
+                // A short confirmation and the following fanfare can share a slot.
+                if (kind == Kind_Jingle && p.seLive && p.seStopping &&
+                    !isRamSong(p.seLive) && !selfLoopSeconds(p.seLive)) {
+                    std::lock_guard<std::mutex> lk(mtx_);
+                    preserveTail(p);
+                }
                 p.deferHeader = 0;
                 p.seLive = 0;  // 이 플레이어의 재생기는 이제 음악을 따라간다
                 p.seStopping = false;
@@ -748,17 +1117,23 @@ void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
             p.music = music;
             // 음악용 플레이어로 내는 효과음 (일부 게임의 선택음)
             p.seOn = !music && wantSe(p, bus, s.header);
+            // Give the player back to the game immediately. The trailing jingle
+            // keeps playing at music volume while the new effect starts at 1x.
+            if (p.seOn && p.orphan && !isRamSong(s.header) && !selfLoopSeconds(s.header)) {
+                std::lock_guard<std::mutex> lk(mtx_);
+                p.seGain = previousGain;
+                preserveTail(p);
+                p.orphan = false;
+                p.engKind = Kind_Sound;
+            }
         }
+        if (playing && !p.music && !p.seOn && !p.orphan) nativeOnly_ = true;
         if (p.seOn && !p.orphan) {
-            p.scaled = false;
-            seStep(bus, p, s, mute);
+            seStep(bus, p, s);
             continue;
         }
         p.seHeader = 0;
         if (p.kind == Kind_Cutscene && playing) cutscene = true;
-        // 원본 그대로 나오는 소리: 사용자가 정한 볼륨을 트랙 볼륨에 곱한다 (대체 중이면 무음 처리가 맡는다)
-        if (mute && !p.music) applyNativeGain(bus, p, p.gain);
-        else p.scaled = false;
         if (p.orphan) {
             if (p.eng->finished() || !p.eng->currentSong()) {
                 p.eng->stop();
@@ -771,14 +1146,11 @@ void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
         if (!p.music) continue;
         if (p.kind == Kind_Jingle && !(s.status & STATUS_TRACK)) p.gameDone = true;  // 게임에서는 끝남
         // 게임의 트랙 볼륨 조절 (m4aMPlayVolumeControl: 울음소리 중 BGM 줄이기 등).
-        // 원본 트랙의 volX 는 무음 처리로 0 이므로, 0 이 아니면 게임이 이번 프레임에 새로 넣은 값이다
-        // (페이드 중에는 페이드가 volX 를 쓰므로 보지 않는다)
         if (s.header != p.musicHeader) {
             std::fill(std::begin(p.volX), std::end(p.volX), 0);
         } else if (!s.fadeOI) {
             followVolumeControl(bus, p);
         }
-        if (mute) muteBgmTracks(bus, p.info);
         if (p.deferHeader) {
             if (s.header != p.deferHeader) {
                 p.deferHeader = 0;  // 기다리는 동안 게임이 다른 곡으로 넘어갔다 (위에서 따로 처리됨)
@@ -820,7 +1192,28 @@ void BgmMultiMirror::onFrame(GbaBus& bus, bool mute) {
         p.mirror->update(s);
     }
     cutscene_ = cutscene;
-    if (mute) psgMask_ = computePsgMask(bus, seStarted_);
+
+    // Leave the native driver running. An unsupported active sequence
+    // cannot be isolated from the native stereo mix, so keep that mix.
+    continueMusic_ = false;
+    const bool fast = playbackSpeed_ >= 1.25;
+    for (auto& p : players_) {
+        const auto song = p.eng->currentSong();
+        if (!p.music || !song || p.eng->finished() || nativeOnly_) {
+            p.carriedSong = 0;
+        } else if (fast) {
+            p.carriedSong = song;
+        } else if (p.carriedSong != song) {
+            p.carriedSong = 0;
+        }
+        if (p.carriedSong && !p.eng->paused()) continueMusic_ = true;
+    }
+}
+
+bool BgmMultiMirror::useReconstruction() const {
+    if (!located()) return false;
+    if (grouped()) return sfx1x_ && useGroupedOutput();
+    return !nativeOnly_ && (playbackSpeed_ >= 1.25 || continueMusic_);
 }
 
 void BgmMultiMirror::followVolumeControl(GbaBus& bus, Player& p) {
@@ -838,45 +1231,151 @@ void BgmMultiMirror::followVolumeControl(GbaBus& bus, Player& p) {
     }
 }
 
-uint8_t BgmMultiMirror::computePsgMask(GbaBus& bus, bool seStarted) const {
-    // m4a SoundInfo(+0x1C) 의 CgbChannel 4개 (0x40 바이트씩): statusFlags(+0), 이 채널을 쓰는 트랙(+0x2C)
-    const uint32_t si = bus.r32(kSoundInfoPtr);
-    if (si < 0x02000000u || si >= 0x03008000u) return 0;
-    const uint32_t cgb = bus.r32(si + 0x1C);
-    if (cgb < 0x02000000u || cgb >= 0x03008000u) return 0;
-    uint8_t mask = 0;
-    for (int k = 0; k < 4; ++k) {
-        const uint32_t ch = cgb + k * 0x40;
-        if (!bus.r8(ch)) {
-            // 빈 채널: 대체할 효과음이 방금 시작됐으면 다음 프레임에 그 소리가 이 채널을 잡을 수 있으므로 미리 끈다
-            if (seStarted) mask |= 1 << k;
-            continue;
-        }
-        const uint32_t track = bus.r32(ch + 0x2C);
-        for (const auto& p : players_) {
-            if (!p.seOn && !p.music) continue;
-            const uint32_t base = bus.r32(p.info + 0x2C);
-            const uint32_t n = std::min<uint32_t>(bus.r8(p.info + 8), 16);
-            if (track >= base && track < base + n * TRACK_SIZE) {
-                mask |= 1 << k;
-                break;
-            }
-        }
-    }
-    return mask;
-}
-
 void BgmMultiMirror::render(float* out, int frames) {
     std::lock_guard<std::mutex> lk(mtx_);
+    outputFrames_ += frames;
     const size_t n = static_cast<size_t>(frames) * 2;
     std::fill(out, out + n, 0.0f);
+    // More attacks fit in the same interval at fast-forward speed.
+    // Grouped one-shots retain their duration. Compensate most of the extra
+    // energy, leaving headroom for repeats merged by the burst filter.
+    const float densityGain = groupedFastForward() ? float(std::pow(std::min(playbackSpeed_, 4.0), -0.39)) : 1.0f;
+    // Noise bursts keep their original length while more attacks fit per second.
+    // Compensate their energy without touching PCM, pitched PSG or the score.
+    // Grouped drivers already have a separate density correction.
+    const float noiseGain = !grouped() && sfx1x_ && playbackSpeed_ >= 1.25
+        ? float(1.0 / std::sqrt(std::min(playbackSpeed_, 4.0))) : 1.0f;
     if (tmp_.size() < n) tmp_.resize(n);
+    // MP2K starts the next music block ahead of DAC playback. Keep a
+    // continuously primed stereo history, even while native audio is audible.
+    // 35 ms is the measured lead across standard drivers at normal speed.
+    if (!grouped()) {
+        const size_t delay = 2 * std::max(1, (cfg_.outRate * 35 + 500) / 1000);
+        if (musicDelay_.size() != delay) {
+            musicDelay_.assign(delay, 0.0f);
+            delayPos_ = 0;
+        }
+        musicBuf_.assign(n, 0.0f);
+    }
+    // A fanfare can outlive its game slot at fast forward. Only arbitrate
+    // these detached voices. Ordinary multi-player scores and SFX stay intact.
+    static const bool priority = [] {
+        const char* v = std::getenv("FF_AUDIO_JINGLE_PRIORITY");
+        return !v || v[0] != '0' || v[1];
+    }();
+    const bool manage = priority && !grouped() && playbackSpeed_ >= 1.25 &&
+        std::any_of(std::begin(tails_), std::end(tails_), [](const Tail& t) {
+            return t.jingle && t.remaining > 0 && t.fadeLeft != 0;
+        });
+    const bool duck = !grouped() && (manage || backingGain_ < 1.0f || duckHold_);
+    if (duck) backingBuf_.assign(n, 0.0f);
+    bool nextJingle = false;
+    bool audibleTail = false;
     for (auto& p : players_) {
         if (!p.eng->currentSong()) continue;
-        p.eng->render(tmp_.data(), frames);
+        if (!grouped() && !sfx1x_ && p.engKind == Kind_Sound && playbackSpeed_ > 1.0) {
+            // The native FIFO contains music too. Speed up just the effect
+            // here instead of fading the game's own music tracks in RAM.
+            const double speed = std::min(playbackSpeed_, 16.0);
+            const int count = int(std::lround(frames * speed));
+            tmp_.resize(size_t(count) * 2);
+            p.eng->render(tmp_.data(), count);
+            for (int i = 0, j = 0; i < frames; ++i) {
+                const int end = int(std::lround((i + 1) * speed));
+                const int width = end - j;
+                float l = 0, r = 0;
+                for (; j < end; ++j) {
+                    l += tmp_[2*j];
+                    r += tmp_[2*j+1];
+                }
+                tmp_[2*i] = l / width;
+                tmp_[2*i+1] = r / width;
+            }
+        } else {
+            p.eng->render(tmp_.data(), frames, p.engKind == Kind_Sound ? noiseGain : 1.0f);
+        }
         // 음악·팡파레가 아닌 소리 = 효과음
-        const float gain = (p.engKind == Kind_Sound ? sfxGain_.load() : 1.0f) * p.gain;
-        for (size_t i = 0; i < n; ++i) out[i] += tmp_[i] * gain;
+        const float gain = (p.engKind == Kind_Sound ? sfxGain_.load() * densityGain : 1.0f) * p.gain;
+        float* dest = !grouped() && p.engKind != Kind_Sound ? musicBuf_.data() : out;
+        if (duck && p.engKind == Kind_Music) dest = backingBuf_.data();
+        if (manage && p.engKind == Kind_Jingle && !nextJingle) {
+            // Wait through leading rests before fading the previous jingle.
+            nextJingle = std::any_of(tmp_.begin(), tmp_.begin() + n,
+                [gain](float s) { return std::abs(s * gain) > 0.001f; });
+        }
+        for (size_t i = 0; i < n; ++i) dest[i] += tmp_[i] * gain;
+    }
+    const int crossfade = std::max(1, int(cfg_.outRate * 0.250));
+    for (auto& tail : tails_) {
+        if (!tail.remaining) continue;
+        // Drain even a silent voice on its original clock. Freeing the
+        // engine early changes which slot the next effect will inherit.
+        if (tail.jingle && nextJingle && tail.fadeLeft < 0) {
+            tail.fadeLeft = crossfade;
+        }
+        const int count = std::min(frames, tail.remaining);
+        auto& q = tail.pulses;
+        int offset = 0;
+        while (q.pending && offset < count) {
+            if (!q.untilNext) {
+                tail.eng->start(q.header);
+                if (effectObserver) effectObserver(q.header);
+                --q.pending;
+                q.untilNext = q.period;
+            }
+            const int part = std::min(q.untilNext, count - offset);
+            tail.eng->render(tmp_.data() + 2 * offset, part, tail.jingle ? 1.0f : noiseGain);
+            q.untilNext -= part;
+            offset += part;
+        }
+        if (offset < count) {
+            tail.eng->render(tmp_.data() + 2 * offset, count - offset, tail.jingle ? 1.0f : noiseGain);
+            q.untilNext = std::max(0, q.untilNext - (count - offset));
+        }
+        const float gain = (tail.jingle ? 1.0f : sfxGain_.load() * densityGain) * tail.gain;
+        float* dest = !grouped() && tail.jingle ? musicBuf_.data() : out;
+        // Fade the last 5 ms if the game stopped the effect before its end.
+        const int fade = std::max(1, int(cfg_.outRate / 200));
+        for (int i = 0; i < count; ++i) {
+            float g = gain * std::min(1.0f, float(tail.remaining - i) / fade);
+            if (tail.fadeLeft >= 0) {
+                g *= float(tail.fadeLeft) / crossfade;
+                if (tail.fadeLeft) --tail.fadeLeft;
+            }
+            if (manage && tail.jingle && !audibleTail &&
+                (std::abs(tmp_[2*i] * g) > 0.001f || std::abs(tmp_[2*i+1] * g) > 0.001f)) {
+                audibleTail = true;
+            }
+            dest[2*i] += tmp_[2*i] * g;
+            dest[2*i+1] += tmp_[2*i+1] * g;
+        }
+        tail.remaining -= count;
+        if (!q.pending && tail.eng->finished()) tail.remaining = 0;
+    }
+    if (duck) {
+        // Keep the music clock running. Hold across brief rests and recover
+        // smoothly, even when the user releases fast forward mid-fanfare.
+        constexpr float floorGain = 0.125f;
+        const float attack = (1.0f - floorGain) / std::max(1, int(cfg_.outRate * 0.020));
+        const float release = (1.0f - floorGain) / std::max(1, int(cfg_.outRate * 0.160));
+        if (audibleTail) duckHold_ = frames + int(cfg_.outRate * 0.055);
+        for (size_t i = 0; i < n; i += 2) {
+            if (duckHold_ > 0) {
+                --duckHold_;
+                backingGain_ = std::max(floorGain, backingGain_ - attack);
+            } else {
+                backingGain_ = std::min(1.0f, backingGain_ + release);
+            }
+            musicBuf_[i] += backingBuf_[i] * backingGain_;
+            musicBuf_[i+1] += backingBuf_[i+1] * backingGain_;
+        }
+    }
+    if (!grouped()) {
+        for (size_t i = 0; i < n; ++i) {
+            out[i] += musicDelay_[delayPos_];
+            musicDelay_[delayPos_] = musicBuf_[i];
+            if (++delayPos_ == musicDelay_.size()) delayPos_ = 0;
+        }
     }
 }
 
@@ -905,7 +1404,7 @@ std::string BgmMultiMirror::songName(uint32_t header) const {
 
 // 분류 창에 보여줄 자동 판단
 int BgmMultiMirror::autoCatalogKind(uint32_t header, int kind) {
-    if (isRamSong(header)) return SoundCatalog::Kind_None;  // RAM 곡(울음소리 등): 기본은 원본 그대로 (사용자가 고른다)
+    if (isRamSong(header)) return SoundCatalog::Kind_None;  // 인식되지 않은 RAM 곡: 기본은 원본 그대로 (사용자가 고른다)
     switch (kind) {
     case Kind_Music: return SoundCatalog::Kind_Bgm;
     case Kind_Jingle: return SoundCatalog::Kind_Jingle;
@@ -940,6 +1439,31 @@ int BgmMultiMirror::effectiveKind(int kind, int user) {
     return kind;
 }
 
+bool BgmMultiMirror::isCrySequence(GbaBus& bus, uint32_t h) const {
+    // The MP2K cry player builds a 52-byte command block. Both channel
+    // variants share VOICE, TIE, extended wait and EOT. Check the command
+    // layout and sample bounds rather than hardcoding a title or species.
+    if (!((h >= 0x02000000 && h <= 0x02040000 - 52) ||
+          (h >= 0x03000000 && h <= 0x03008000 - 52)) || (h & 3)) return false;
+    const unsigned tracks = bus.r8(h);
+    if (tracks < 1 || tracks > 2 || bus.r32(h+8) != h+17 ||
+        bus.r32(h+12) != h+24 || bus.r8(h+17) != 0xC8 ||
+        bus.r8(h+19) != 0xB2 || bus.r32(h+20) != h+26 ||
+        bus.r8(h+26) != 0xBD || bus.r8(h+28) != 0xBE ||
+        bus.r8(h+41) != 0xCF || bus.r8(h+44) != 0xCD ||
+        bus.r8(h+45) != 12 || bus.r8(h+48) != 0xCE || bus.r8(h+49) != 0xB1)
+        return false;
+    const uint32_t bank = bus.r32(h+4);
+    if (!rom_->valid(bank, 12)) return false;
+    const uint32_t tone = bank + 12u * bus.r8(h+27);
+    if (!rom_->valid(tone, 12) || (rom_->u8(tone) & 0xC7)) return false;
+    const uint32_t wave = rom_->u32(tone+4);
+    if (!rom_->valid(wave, 16)) return false;
+    const uint32_t size = rom_->u32(wave+12);
+    if (!size || size >= 16*1024*1024) return false;
+    return rom_->valid(wave+16, rom_->u16(wave) ? ((size+63)/64)*33 : size);
+}
+
 bool BgmMultiMirror::validRamSong(GbaBus& bus, uint32_t header) const {
     if (!isRamSong(header) || (header & 3)) return false;
     const uint8_t n = bus.r8(header);
@@ -951,50 +1475,19 @@ bool BgmMultiMirror::wantSe(const Player& p, GbaBus& bus, uint32_t header) {
     const int user = p.user;
     if (user == SoundCatalog::Kind_None || user == SoundCatalog::Kind_Cutscene) return false;
     if (isRamSong(header)) {
-        // RAM 곡(울음소리 등)은 "RAM 곡 읽기" 가 켜져 있고 사용자가 1배속으로 정했을 때만
+        // 인식되지 않은 RAM 곡은 "RAM 곡 읽기" 가 켜져 있고 사용자가 1배속으로 정했을 때만
+        if (p.cry && (user == SoundCatalog::Kind_Auto || user == SoundCatalog::Kind_Sfx))
+            return true;
         if (!ramSongs_ || !validRamSong(bus, header)) return false;
-        if (user == SoundCatalog::Kind_Sfx) return sfx1x_;
+        if (user == SoundCatalog::Kind_Sfx) return true;
         return user == SoundCatalog::Kind_Bgm || user == SoundCatalog::Kind_Jingle;
     }
     if (!header || !rom_->valid(header, 8) || rom_->u8(header) == 0 || rom_->u8(header) > 16) return false;
-    if (user == SoundCatalog::Kind_Sfx) return sfx1x_;
+    if (user == SoundCatalog::Kind_Sfx) return true;
     // 효과음용 플레이어로 내는 소리, 또는 스스로 반복하는 짧은 소리를 BGM·팡파레로 정했으면 옵션과 관계없이 1배속
     if (user == SoundCatalog::Kind_Bgm || user == SoundCatalog::Kind_Jingle) return p.se || isShortLoop(header);
     if (p.extra) return false;
-    return sfx1x_ && (isSfxSong(header) || isShortLoop(header));
-}
-
-// 원본 그대로 나오는 소리의 볼륨: 트랙 volX(게임이 볼륨 조절에 쓰는 값)에 배율을 곱해 넣는다.
-// 게임이 volX 를 바꾸면(페이드 등) 그 값을 새 기준으로 삼는다. 트랙 볼륨 계산이 넘치지 않게 위쪽은 자른다
-void BgmMultiMirror::applyNativeGain(GbaBus& bus, Player& p, float gain) {
-    if (gain == 1.0f && !p.scaled) return;
-    if (!p.scaled) {
-        for (int i = 0; i < 16; ++i) p.baseVolX[i] = p.writtenVolX[i] = -1;
-    }
-    uint8_t n = bus.r8(p.info + 8);
-    if (n > 16) n = 16;
-    const uint32_t tracks = bus.r32(p.info + 0x2C);
-    for (uint8_t i = 0; i < n; ++i) {
-        const uint32_t t = tracks + i * TRACK_SIZE;
-        const uint8_t flags = bus.r8(t);
-        if (!(flags & 0x80)) {
-            p.baseVolX[i] = p.writtenVolX[i] = -1;
-            continue;
-        }
-        const int cur = bus.r8(t + 0x13);
-        if (p.writtenVolX[i] < 0 || cur != p.writtenVolX[i]) p.baseVolX[i] = (int16_t) cur;  // 게임이 바꿈
-        const int vol = bus.r8(t + 0x12);
-        const int top = vol ? std::min(255, 255 * 32 / vol) : 255;
-        int want = (int) std::lround(p.baseVolX[i] * gain);
-        if (gain > 1.0f) want = std::min(want, std::max<int>(top, p.baseVolX[i]));
-        want = std::max(0, std::min(255, want));
-        if (want != cur) {
-            bus.w8(t + 0x13, (uint8_t) want);
-            bus.w8(t, (uint8_t) (flags | 0x03));  // MPT_FLG_VOLCHG
-        }
-        p.writtenVolX[i] = (int16_t) want;
-    }
-    p.scaled = gain != 1.0f;
+    return isSfxSong(header) || isShortLoop(header);
 }
 
 // 분류 창에서 지정을 바꿨으면: 볼륨은 바로 바꾸고, 분류가 바뀐 플레이어는 곡을 다시 판단하게 한다
@@ -1015,8 +1508,9 @@ void BgmMultiMirror::refreshUser(GbaBus& bus) {
 }
 
 void BgmMultiMirror::noteOnly(GbaBus& bus) {
+    if (grouped()) return;
     if (!catalog_ || !note_ || !catalog_->Collecting()) return;
-    for (auto& p : players_) countStart(p, readBgm(bus, p.info));
+    for (auto& p : players_) countStart(bus, p, readBgm(bus, p.info));
 }
 
 // 목록에 넣을 소리인지: 롬 안 곡은 트랙이 있는 것만 (트랙 없는 '빈 곡' 은 게임이 소리를 끄는 용도), RAM 곡은 모두
@@ -1028,7 +1522,7 @@ bool BgmMultiMirror::listable(uint32_t header) const {
 
 // 나온 횟수: 게임이 소리를 새로 시작할 때마다(다른 곡, 또는 같은 곡을 처음부터 다시 - MPlayStart 가 clock 을
 // 0 으로 되돌림) 실제로 울리기 시작하는 프레임에 한 번 센다. 목록에 없으면(수집 중일 때) 넣는다
-void BgmMultiMirror::countStart(Player& p, const BgmSnapshot& s) {
+void BgmMultiMirror::countStart(GbaBus& bus, Player& p, const BgmSnapshot& s) {
     if (s.header != p.cntHeader || s.clock < p.cntClock) p.cntPending = true;
     p.cntHeader = s.header;
     p.cntClock = s.clock;
@@ -1041,8 +1535,10 @@ void BgmMultiMirror::countStart(Player& p, const BgmSnapshot& s) {
     if (!playing) return;
     p.cntPending = false;
     if (!catalog_ || !note_ || !catalog_->Active()) return;
+    const int kind = p.extra && isRamSong(s.header) && isCrySequence(bus, s.header)
+        ? SoundCatalog::Kind_Sfx : autoCatalogKind(s.header, classify(s.header));
     catalog_->NoteSeen(songKey(s.header), isRamSong(s.header) ? SoundCatalog::Type_Cry : SoundCatalog::Type_Song,
-                       songName(s.header), autoCatalogKind(s.header, classify(s.header)), nullptr, nullptr);
+                       songName(s.header), kind, nullptr, nullptr);
 }
 
 SoundInfoSnapshot BgmMultiMirror::lastSoundInfo() const {

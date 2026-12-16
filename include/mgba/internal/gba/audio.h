@@ -57,6 +57,17 @@ DECL_BITS(GBARegisterSOUNDBIAS, Bias, 0, 10);
 DECL_BITS(GBARegisterSOUNDBIAS, Resolution, 14, 2);
 
 struct GBAAudioMixer;
+// Output-only clock for sustained PSG noise. Never serialized as PSG state.
+struct GBAAudioNoise1x {
+	unsigned speedQ16;
+	unsigned stableCycles;
+	unsigned period;
+	unsigned phase;
+	unsigned ticks;
+	uint32_t lfsr;
+	int bit;
+};
+
 struct GBAAudio {
 	struct GBA* p;
 
@@ -95,6 +106,7 @@ struct GBAAudio {
 	int masterVolume;
 
 	struct mTimingEvent sampleEvent;
+	struct GBAAudioNoise1x noise1x;
 };
 
 struct GBAMP2kADSR {

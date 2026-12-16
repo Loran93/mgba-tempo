@@ -5259,6 +5259,10 @@ Download size: %3</source>
         <source>Super Game Boy borders</source>
         <translation>Super Game Boy 边框</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>音效音量：</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6520,6 +6524,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>Meta</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>音乐保持 1 倍速</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>过场动画期间暂停快进</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>音效保持 1 倍速</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>从 RAM 读取音频序列</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>声音目录…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>录制 TAS</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>播放 TAS</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>停止 TAS</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>是否替换 %1？</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>声音目录</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>曲目</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>叫声</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>音效</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>其他</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>自动（默认）</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>尚未播放</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>原始声音</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>音乐</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>短曲或对话</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>过场动画</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>顺序</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>类型</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>自动识别</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>手动指定</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>播放次数</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>标识符</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>分类</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>导入…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>导出…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>清空列表</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>所有叫声</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>所有文件</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>正在播放</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>已暂停</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>播放结束</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>原始音量为 100%，最大为 200%。</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>请先启动游戏以试听。</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>留空即可恢复原名。</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>无法写入文件。</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>双击重命名。</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>原名</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>未运行游戏或不支持此音频。</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>已暂停。返回游戏窗口即可收集声音。更改会保存到以下位置</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>正在收集声音。选择此窗口可暂停游戏。</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>无法打开音频设备。</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>在 ROM 中找不到该曲目。</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>请启用 RAM 读取，将叫声设为 1 倍速，然后在游戏中触发一次叫声。</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>未知声音标识符。</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>找不到声音表。</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>无法打开文件。</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>此目录属于其他游戏。</translation>
     </message>
 </context>
 </TS>

@@ -219,6 +219,17 @@ void ConfigController::updateOption(const char* key) {
 	m_optionSet[optionName]->setValue(mCoreConfigGetValue(&m_config, key));
 }
 
+float ConfigController::fastForwardRatio(bool held) const {
+	// Older profiles use -1 for unbounded. Missing held settings inherit
+	// the toggle speed, but an explicit unbounded setting means maximum.
+	QString value = held ? getOption("fastForwardHeldRatio") : QString();
+	if (value.isNull()) {
+		value = getOption("fastForwardRatio");
+	}
+	const float ratio = value.toFloat();
+	return ratio > 0 && ratio <= MaxFastForward ? ratio : MaxFastForward;
+}
+
 QString ConfigController::getOption(const char* key, const QVariant& defaultVal) const {
 	const char* val = mCoreConfigGetValue(&m_config, key);
 	if (val) {

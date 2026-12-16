@@ -1223,6 +1223,15 @@ void Window::updateTitle(float fps) {
 			}
 		}
 	}
+	if (m_controller) title += m_controller->tasLabel();
+#ifdef Q_OS_WIN
+	const QString name = QApplication::applicationDisplayName();
+	if (fps >= 0 && !title.isEmpty()) {
+		title += QStringLiteral(" (%1 fps)").arg(fps);
+	}
+	// Qt appends the display name on Windows unless it is already the suffix.
+	setWindowTitle(title.isEmpty() ? name : tr("%1 - %2").arg(title, name));
+#else
 	if (title.isNull()) {
 		setWindowTitle(tr("%1 - %2").arg(projectName).arg(projectVersion));
 	} else if (fps < 0) {
@@ -1230,6 +1239,7 @@ void Window::updateTitle(float fps) {
 	} else {
 		setWindowTitle(tr("%1 - %2 (%3 fps) - %4").arg(projectName).arg(title).arg(fps).arg(projectVersion));
 	}
+#endif
 }
 
 void Window::openStateWindow(LoadSave ls) {
@@ -1467,13 +1477,10 @@ void Window::setupMenu(QMenuBar* menubar) {
 	ffspeed->connect([this](const QVariant&) {
 		reloadConfig();
 	}, this);
-	ffspeed->addValue(tr("Unbounded"), -1.0f, &m_actions, "fastForwardSpeed");
-	ffspeed->setValue(QVariant(-1.0f));
-	m_actions.addSeparator("fastForwardSpeed");
-	for (int i = 2; i < 11; ++i) {
+	for (int i = 2; i <= ConfigController::MaxFastForward; ++i) {
 		ffspeed->addValue(tr("%0x").arg(i), i, &m_actions, "fastForwardSpeed");
 	}
-	m_config->updateOption("fastForwardRatio");
+	ffspeed->setValue(QVariant(m_config->fastForwardRatio()));
 
 	Action* rewindHeld = m_actions.addHeldAction(tr("Rewind (held)"), "holdRewind", [this](bool held) {
 		if (m_controller) {
@@ -1624,20 +1631,20 @@ void Window::setupMenu(QMenuBar* menubar) {
 		m_config->setOption("bgmReplace", 1);
 	}
 	ConfigOption* bgmReplace = m_config->addOption("bgmReplace");
-	Action* bgmReplaceAction = bgmReplace->addBoolean(QString::fromUtf8("BGM 1배속 유지"), &m_actions, "av");
+	Action* bgmReplaceAction = bgmReplace->addBoolean(QCoreApplication::translate("Tempo", "Keep music at 1×"), &m_actions, "av");
 	bgmReplaceAction->setActive(m_config->getOption("bgmReplace").toInt());
 	bgmReplace->connect([this](const QVariant&) {
 		reloadConfig();
 	}, this);
 
-	// ff-bgm1x: 연출(반복 없는 긴 곡)이 나오는 동안에도 배속할지 (기본값 꺼짐: 연출은 1배속)
-	if (m_config->getOption("bgmFfCutscenes").isNull()) {
-		m_config->setOption("bgmFfCutscenes", 0);
+	// ff-bgm1x: Keep manual fast forward by default, including existing portable profiles.
+	if (m_config->getOption("bgmPauseFfDuringScenes").isNull()) {
+		m_config->setOption("bgmPauseFfDuringScenes", 0);
 	}
-	ConfigOption* bgmFfCutscenes = m_config->addOption("bgmFfCutscenes");
-	Action* bgmFfCutscenesAction = bgmFfCutscenes->addBoolean(QString::fromUtf8("연출 중에도 배속"), &m_actions, "av");
-	bgmFfCutscenesAction->setActive(m_config->getOption("bgmFfCutscenes").toInt());
-	bgmFfCutscenes->connect([this](const QVariant&) {
+	ConfigOption* bgmPauseFfDuringScenes = m_config->addOption("bgmPauseFfDuringScenes");
+	Action* bgmPauseFfDuringScenesAction = bgmPauseFfDuringScenes->addBoolean(QCoreApplication::translate("Tempo", "Pause fast forward during cutscenes"), &m_actions, "av");
+	bgmPauseFfDuringScenesAction->setActive(m_config->getOption("bgmPauseFfDuringScenes").toInt());
+	bgmPauseFfDuringScenes->connect([this](const QVariant&) {
 		reloadConfig();
 	}, this);
 
@@ -1646,7 +1653,7 @@ void Window::setupMenu(QMenuBar* menubar) {
 		m_config->setOption("bgmSfx1x", 1);
 	}
 	ConfigOption* bgmSfx1x = m_config->addOption("bgmSfx1x");
-	Action* bgmSfx1xAction = bgmSfx1x->addBoolean(QString::fromUtf8("효과음 1배속"), &m_actions, "av");
+	Action* bgmSfx1xAction = bgmSfx1x->addBoolean(QCoreApplication::translate("Tempo", "Keep sound effects at 1×"), &m_actions, "av");
 	bgmSfx1xAction->setActive(m_config->getOption("bgmSfx1x").toInt());
 	bgmSfx1x->connect([this](const QVariant&) {
 		reloadConfig();
@@ -1658,7 +1665,7 @@ void Window::setupMenu(QMenuBar* menubar) {
 		m_config->setOption("bgmRamSongs", 0);
 	}
 	ConfigOption* bgmRamSongs = m_config->addOption("bgmRamSongs");
-	Action* bgmRamSongsAction = bgmRamSongs->addBoolean(QString::fromUtf8("RAM 곡 읽기"), &m_actions, "av");
+	Action* bgmRamSongsAction = bgmRamSongs->addBoolean(QCoreApplication::translate("Tempo", "Read sound sequences from RAM"), &m_actions, "av");
 	bgmRamSongsAction->setActive(m_config->getOption("bgmRamSongs").toInt());
 	bgmRamSongs->connect([this](const QVariant&) {
 		reloadConfig();
@@ -1666,7 +1673,7 @@ void Window::setupMenu(QMenuBar* menubar) {
 
 #ifdef FFBGM_SOUND_LAB  // ff-audio1x: 소리 분류는 1x Lab 빌드에만
 	// ff-bgm1x: 소리 분류 창 (단축키는 설정 > 단축키에서 직접 지정, 기본 없음)
-	m_actions.addAction(QString::fromUtf8("소리 분류..."), "ffbgmSoundCatalog", [this]() {
+	m_actions.addAction(QCoreApplication::translate("Tempo", "Sound catalog…"), "ffbgmSoundCatalog", [this]() {
 		FfSoundCatalogDialog::Hooks hooks;
 		hooks.bgm = [this]() -> BgmReplacer* {
 			return m_controller ? m_controller->bgmReplacer() : nullptr;
@@ -1724,6 +1731,26 @@ void Window::setupMenu(QMenuBar* menubar) {
 	addGameAction(tr("Adjust layer placement..."), "placementControl", openControllerTView<PlacementControl>(), "av");
 
 	m_actions.addMenu(tr("&Tools"), "tools");
+#ifdef M_CORE_GBA
+	m_actions.addMenu(tr("TAS (GBA)"), "tas", "tools");
+	auto openTas = [this](bool record) {
+		auto controller = m_controller;
+		if (!controller) return;
+		const QString filter = tr("FF-Audio1x TAS (*.fftas)");
+		QString path = record ? GBAApp::app()->getSaveFileName(this, QCoreApplication::translate("Tempo", "Record TAS"), filter)
+		                      : GBAApp::app()->getOpenFileName(this, QCoreApplication::translate("Tempo", "Play TAS"), filter);
+		if (path.isEmpty() || controller != m_controller) return;
+		if (record && !path.endsWith(".fftas", Qt::CaseInsensitive)) {
+			path += ".fftas";
+			if (QFileInfo::exists(path) && QMessageBox::question(this, tr("TAS"),
+			    QCoreApplication::translate("Tempo", "Replace %1?").arg(path)) != QMessageBox::Yes) return;
+		}
+		controller->startTas(path, record);
+	};
+	m_nonMpActions.append(addGameAction(QCoreApplication::translate("Tempo", "Record TAS") + QStringLiteral("…"), "tasRecord", [openTas]() { openTas(true); }, "tas"));
+	m_nonMpActions.append(addGameAction(QCoreApplication::translate("Tempo", "Stop TAS"), "tasStop", &CoreController::stopTas, "tas"));
+	m_nonMpActions.append(addGameAction(QCoreApplication::translate("Tempo", "Play TAS") + QStringLiteral("…"), "tasPlay", [openTas]() { openTas(false); }, "tas"));
+#endif
 	m_actions.addAction(tr("View &logs..."), "viewLogs", static_cast<QWidget*>(m_logView), &QWidget::show, "tools");
 
 	m_actions.addAction(tr("Game &overrides..."), "overrideWindow", [this]() {
@@ -2141,6 +2168,12 @@ void Window::setController(CoreController* controller, const QString& fname) {
 	}
 
 	m_controller = std::shared_ptr<CoreController>(controller);
+	connect(controller, &CoreController::tasMessage, this, [this, controller](const QString& text, bool warning) {
+		if (m_controller.get() != controller) return;
+		updateTitle();
+		if (warning) QMessageBox::warning(this, tr("TAS"), text);
+		else emit controller->statusPosted(text);
+	});
 	m_inputController.recalibrateAxes();
 	m_controller->setInputController(&m_inputController);
 	m_controller->setLogger(&m_log);

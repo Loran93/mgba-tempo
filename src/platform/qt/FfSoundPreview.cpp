@@ -1,6 +1,7 @@
 /* ff-bgm1x: 소리 분류 창의 재생. 설명은 FfSoundPreview.h */
 #include "FfSoundPreview.h"
 
+#include <QCoreApplication>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +26,7 @@ bool FfSoundPreview::openDevice(std::string& error) {
 		return true;
 	}
 	if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
-		error = std::string("오디오 장치를 열 수 없습니다: ") + SDL_GetError();
+		error = QCoreApplication::translate("Tempo", "Cannot open the audio device.").toStdString() + " " + SDL_GetError();
 		return false;
 	}
 	SDL_AudioSpec want{}, have{};
@@ -37,7 +38,7 @@ bool FfSoundPreview::openDevice(std::string& error) {
 	want.userdata = this;
 	m_device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
 	if (!m_device) {
-		error = std::string("오디오 장치를 열 수 없습니다: ") + SDL_GetError();
+		error = QCoreApplication::translate("Tempo", "Cannot open the audio device.").toStdString() + " " + SDL_GetError();
 		SDL_QuitSubSystem(SDL_INIT_AUDIO);
 		return false;
 	}
@@ -47,7 +48,7 @@ bool FfSoundPreview::openDevice(std::string& error) {
 
 bool FfSoundPreview::play(const Rom& game, const BgmMultiMirror& mirror, const std::string& key, std::string& error) {
 	if (game.data.empty()) {
-		error = "게임이 없습니다.";
+		error = QCoreApplication::translate("Tempo", "Start a game to preview sounds.").toStdString();
 		return false;
 	}
 	if (!openDevice(error)) {
@@ -77,7 +78,7 @@ bool FfSoundPreview::play(const Rom& game, const BgmMultiMirror& mirror, const s
 	if (key.rfind("song:", 0) == 0) {
 		const uint32_t header = (uint32_t) std::strtoul(key.c_str() + 5, nullptr, 16);
 		if (!rom->valid(header, 8) || rom->u8(header) == 0) {
-			error = "이 게임의 롬에서 이 곡을 찾지 못했습니다.";
+			error = QCoreApplication::translate("Tempo", "Track not found in this ROM.").toStdString();
 			return false;
 		}
 		eng->start(header);
@@ -86,12 +87,12 @@ bool FfSoundPreview::play(const Rom& game, const BgmMultiMirror& mirror, const s
 		uint32_t header = 0;
 		std::shared_ptr<const RamImage> ram;
 		if (!mirror.lastRamSong(header, ram)) {
-			error = "\"RAM 곡 읽기\" 를 켜고 울음소리를 1배속으로 정한 뒤 게임에서 울음소리가 한 번 나와야 재생할 수 있습니다.";
+			error = QCoreApplication::translate("Tempo", "Enable reading from RAM, set cries to 1× and trigger a cry in the game.").toStdString();
 			return false;
 		}
 		eng->startWithRam(header, std::move(ram));
 	} else {
-		error = "알 수 없는 이름표입니다.";
+		error = QCoreApplication::translate("Tempo", "Unknown sound ID.").toStdString();
 		return false;
 	}
 	{
@@ -111,15 +112,15 @@ bool FfSoundPreview::playGb(const std::vector<uint8_t>& rom, const GscTables& ta
 	const bool cry = key.rfind("cry:", 0) == 0;
 	const bool sfx = key.rfind("gbsfx:", 0) == 0 || cry;
 	if (!song && !sfx) {
-		error = "알 수 없는 이름표입니다.";
+		error = QCoreApplication::translate("Tempo", "Unknown sound ID.").toStdString();
 		return false;
 	}
 	if (cry && (cryId < 0 || !tables.cries)) {
-		error = "\"RAM 곡 읽기\" 를 켜고 울음소리를 1배속으로 정한 뒤 게임에서 울음소리가 한 번 나와야 재생할 수 있습니다.";
+		error = QCoreApplication::translate("Tempo", "Enable reading from RAM, set cries to 1× and trigger a cry in the game.").toStdString();
 		return false;
 	}
 	if (!tables.valid()) {
-		error = "이 게임의 사운드 엔진 표를 찾지 못했습니다.";
+		error = QCoreApplication::translate("Tempo", "Sound table not found.").toStdString();
 		return false;
 	}
 	if (!openDevice(error)) {

@@ -5258,6 +5258,10 @@ Nedlastningsstørrelse: %3</translation>
         <source>Super Game Boy borders</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Volum for lydeffekter:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6517,6 +6521,237 @@ Nedlastningsstørrelse: %3</translation>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Behold musikk ved 1×</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Sett hurtigspoling på pause under mellomsekvenser</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Behold lydeffekter ved 1×</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Les lydsekvenser fra RAM</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Lydkatalog…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>Ta opp TAS</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>Spill av TAS</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>Stopp TAS</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>Erstatt %1?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Lydkatalog</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Spor</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Rop</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Lydeffekt</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Annet</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Automatisk (standard)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Ikke spilt ennå</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Opprinnelig lyd</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Musikk</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Jingel eller dialog</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Mellomsekvens</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Rekkefølge</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Navn</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Oppdaget</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Overstyring</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volum</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Avspillinger</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>ID</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Spill av</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stopp</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Tilbakestill</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategori</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>Importer…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Eksporter…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Tøm listen</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Alle rop</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Alle filer</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Spiller av</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>På pause</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Ferdig</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>100 % er originalvolumet. Maksimalt 200 %.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>Start et spill for å høre lydene.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>La feltet stå tomt for å bruke det opprinnelige navnet.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>Kan ikke skrive filen.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Dobbeltklikk for å endre navn.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Opprinnelig navn</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Ingen spill eller lydformatet støttes ikke.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>På pause. Gå tilbake til spillet for å samle lyder. Endringer lagres her</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Samler lyder. Velg dette vinduet for å sette spillet på pause.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>Kan ikke åpne lydenheten.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>Fant ikke sporet i ROM-en.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>Slå på lesing fra RAM, sett rop til 1× og spill av et rop i spillet.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>Ukjent lyd-ID.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>Fant ikke lydtabellen.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>Kan ikke åpne filen.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Katalogen tilhører et annet spill.</translation>
     </message>
 </context>
 </TS>

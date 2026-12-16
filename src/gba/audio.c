@@ -32,6 +32,7 @@ static int _applyBias(struct GBAAudio* audio, int sample);
 static void _sample(struct mTiming* timing, void* user, uint32_t cyclesLate);
 
 void GBAAudioInit(struct GBAAudio* audio, size_t samples) {
+	memset(&audio->noise1x, 0, sizeof(audio->noise1x));
 	audio->sampleEvent.context = audio;
 	audio->sampleEvent.name = "GBA Audio Sample";
 	audio->sampleEvent.callback = _sample;
@@ -58,6 +59,7 @@ void GBAAudioInit(struct GBAAudio* audio, size_t samples) {
 }
 
 void GBAAudioReset(struct GBAAudio* audio) {
+	memset(&audio->noise1x, 0, sizeof(audio->noise1x));
 	GBAudioReset(&audio->psg);
 	mTimingDeschedule(&audio->p->timing, &audio->psg.frameEvent);
 	mTimingSchedule(&audio->p->timing, &audio->psg.frameEvent, 0);
@@ -212,6 +214,7 @@ void GBAAudioWriteSOUND4CNT_HI(struct GBAAudio* audio, uint16_t value) {
 	GBAAudioSample(audio, mTimingCurrentTime(&audio->p->timing));
 	GBAudioWriteNR43(&audio->psg, value);
 	GBAudioWriteNR44(&audio->psg, value >> 8);
+	if (value & 0x8000) audio->noise1x.stableCycles = 0;
 }
 
 void GBAAudioWriteSOUNDCNT_LO(struct GBAAudio* audio, uint16_t value) {
@@ -383,6 +386,48 @@ static int _applyBias(struct GBAAudio* audio, int sample) {
 	return ((sample - GBARegisterSOUNDBIASGetBias(audio->soundbias)) * audio->masterVolume * 3) >> 4;
 }
 
+// Advance a separate copy of the 15-bit noise generator at normal speed.
+// Keep the original PWM cadence too, including when it undersamples the LFSR.
+// The emulated channel, envelope, routing and all other voices stay on game time.
+static void _mixNoise1x(struct GBAAudio* audio, int16_t* left, int16_t* right) {
+	struct GBAAudioNoise1x* n = &audio->noise1x;
+	const struct GBAudio* psg = &audio->psg;
+	const struct GBAudioNoiseChannel* ch = &psg->ch4;
+	if (!psg->playingCh4 || psg->forceDisableCh[3] || ch->power ||
+		!ch->envelope.currentVolume || (!psg->ch4Left && !psg->ch4Right)) {
+		n->stableCycles = 0;
+		return;
+	}
+	unsigned period = (ch->ratio ? 2 * ch->ratio : 1) * 8 * psg->timingFactor;
+	period <<= ch->frequency;
+	if (period != n->period) {
+		n->stableCycles = 0;
+		n->period = period;
+	}
+	// Leave attacks and short bursts untouched, even during fast-forward.
+	if (n->stableCycles < GBA_ARM7TDMI_FREQUENCY * 3 / 20) {
+		n->stableCycles += audio->sampleInterval;
+		n->phase = n->ticks = 0;
+		n->lfsr = ch->lfsr;
+		n->bit = ch->sample != 0;
+		return;
+	}
+	n->phase += 65536;
+	if (n->phase >= n->speedQ16) {
+		n->phase -= n->speedQ16;
+		n->ticks += audio->sampleInterval;
+		while (n->ticks >= period) {
+			n->ticks -= period;
+			n->bit = n->lfsr & 1;
+			n->lfsr = (n->lfsr >> 1) ^ (n->bit * 0x6000);
+		}
+	}
+	int gain = psg->ffbgmGainQ8[3];
+	int delta = ((n->bit * ch->envelope.currentVolume * gain) >> 5) - ((ch->sample * gain) >> 5);
+	if (psg->ch4Left) *left += delta * (1 + psg->volumeLeft);
+	if (psg->ch4Right) *right += delta * (1 + psg->volumeRight);
+}
+
 void GBAAudioSample(struct GBAAudio* audio, int32_t timestamp) {
 	timestamp -= audio->lastSample;
 	timestamp -= audio->sampleIndex * audio->sampleInterval; // TODO: This can break if the interval changes between samples
@@ -395,6 +440,9 @@ void GBAAudioSample(struct GBAAudio* audio, int32_t timestamp) {
 		int psgShift = 4 - audio->volume;
 		GBAudioRun(&audio->psg, sample * audio->sampleInterval + audio->lastSample, 0xF);
 		GBAudioSamplePSG(&audio->psg, &sampleLeft, &sampleRight);
+		if (audio->noise1x.speedQ16) {
+			_mixNoise1x(audio, &sampleLeft, &sampleRight);
+		}
 		sampleLeft >>= psgShift;
 		sampleRight >>= psgShift;
 
@@ -540,6 +588,7 @@ void GBAAudioSerialize(const struct GBAAudio* audio, struct GBASerializedState* 
 }
 
 void GBAAudioDeserialize(struct GBAAudio* audio, const struct GBASerializedState* state) {
+	memset(&audio->noise1x, 0, sizeof(audio->noise1x));
 	GBAudioPSGDeserialize(&audio->psg, &state->audio.psg, &state->audio.flags);
 
 	uint16_t reg;

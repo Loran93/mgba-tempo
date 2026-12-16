@@ -5259,6 +5259,10 @@ Download size: %3</source>
         <source>Patches</source>
         <translation>패치</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>효과음 볼륨:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6520,6 +6524,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>메타</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>배경 음악 1배속 유지</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>연출 중 빨리 감기 일시정지</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>효과음 1배속 유지</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>RAM에서 소리 시퀀스 읽기</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>소리 분류…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>TAS 녹화</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>TAS 재생</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>TAS 중지</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>%1을 덮어쓸까요?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>소리 분류</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>곡</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>울음소리</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>효과음</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>기타</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>자동 (기본값)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>아직 재생되지 않음</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>원본 소리</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>배경 음악</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>팡파레·대사</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>연출</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>순서</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>종류</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>이름</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>자동 판단</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>직접 지정</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>볼륨</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>재생 횟수</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>이름표</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>재생</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>중지</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>일시정지</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>초기화</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>분류</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>가져오기…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>내보내기…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>목록 비우기</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>울음소리 전체</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>모든 파일</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>재생 중</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>일시정지 중</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>재생 끝</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>원래 볼륨은 100%이며 최대 200%입니다.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>소리를 들으려면 게임을 실행하세요.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>비우면 원래 이름으로 돌아갑니다.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>파일을 쓸 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>두 번 클릭하면 이름을 바꿀 수 있습니다.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>원래 이름</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>게임이 없거나 지원하지 않는 소리입니다.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>일시정지 중입니다. 게임 창으로 돌아가면 소리를 수집합니다. 변경 사항 저장 위치</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>소리를 수집 중입니다. 이 창을 선택하면 게임이 일시정지됩니다.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>오디오 장치를 열 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>롬에서 곡을 찾지 못했습니다.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>RAM 읽기를 켜고 울음소리를 1배속으로 설정한 뒤 게임에서 울음소리를 한 번 재생하세요.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>알 수 없는 소리 ID입니다.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>소리 표를 찾지 못했습니다.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>파일을 열 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>다른 게임의 소리 목록입니다.</translation>
     </message>
 </context>
 </TS>

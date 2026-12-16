@@ -1,7 +1,7 @@
 // 게임의 BGM 플레이어(MusicPlayerInfo) 상태를 외부 재생기에 반영하고, 원본 BGM 을 무음 처리한다.
 #pragma once
 #include <atomic>
-#include <chrono>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -26,7 +26,6 @@ struct GbaBus {
     virtual uint8_t r8(uint32_t a) = 0;
     virtual uint16_t r16(uint32_t a) { return (uint16_t) (r8(a) | (r8(a + 1) << 8)); }
     virtual uint32_t r32(uint32_t a) { return r16(a) | ((uint32_t) r16(a + 2) << 16); }
-    virtual void w8(uint32_t a, uint8_t v) = 0;
     // 여러 바이트 읽기 (울음소리 등 RAM 곡을 복사할 때)
     virtual void read(uint32_t a, uint8_t* out, size_t n) {
         for (size_t i = 0; i < n; ++i) out[i] = r8(a + (uint32_t) i);
@@ -57,11 +56,6 @@ bool isPlayerInfoValid(GbaBus& bus, uint32_t info);
 
 BgmSnapshot readBgm(GbaBus& bus, uint32_t info);
 SoundInfoSnapshot readSoundInfo(GbaBus& bus);
-
-// 원본 BGM 트랙의 vol/volX 를 0 으로 만들고 볼륨 재계산 플래그를 세운다.
-void muteBgmTracks(GbaBus& bus, uint32_t info);
-// 게임이 재생 중인 곡을 처음부터 다시 시작하게 한다 (무음 처리를 풀 때: 트랙 볼륨을 곡이 다시 정한다)
-void restartGameSong(GbaBus& bus, uint32_t info);
 
 // 곡 데이터를 읽어, 앞으로 되돌아가는 GOTO(반복 구간)가 있으면 true. 배경음악은 반복하고 효과음은 반복하지 않는다.
 bool isLoopingSong(const Rom& rom, uint32_t header);
@@ -119,38 +113,39 @@ double songSeconds(const Rom& rom, uint32_t header);
 // 효과음은 대부분 트랙 1~3개에 반복이 없다.
 bool isMusicSong(const Rom& rom, uint32_t header);
 
-// 트랙이 많은 플레이어마다 대체 재생기를 하나씩 둔다. 각 플레이어가 음악을 재생하는 동안만
-// 그 플레이어를 무음 처리하고 대체 재생하며, 효과음은 원본 그대로 둔다.
+// Observe each player without changing the emulated sound driver.
 class BgmMultiMirror {
 public:
     explicit BgmMultiMirror(const Rom* rom) : rom_(rom) {}
 
-    bool locate(GbaBus& bus, const std::vector<MPlayTableCandidate>& cands);  // 에뮬레이션 스레드
+    bool locate(GbaBus& bus, const std::vector<MPlayTableCandidate>& cands, int groupSamples = 0);  // 에뮬레이션 스레드
+    static constexpr float GroupPcmGain = 4.0f;
+    bool groupedFastForward() const { return grouped() && playbackSpeed_ >= 1.25 && playbackSpeed_ <= 4.1; }
+    bool useGroupedOutput() const {
+        return groupedFastForward() || (grouped() && continueMusic_);
+    }
+    bool grouped() const { return groupSamples_ != 0; }
     bool located() const { return !players_.empty(); }
     bool stillValid(GbaBus& bus) const;
     void reset();                                                            // 재생기 모두 제거
     void stopAll();
-    // 에뮬레이션 스레드: 대체 재생을 멈추고, 무음 처리하던 게임 곡을 처음부터 다시 시작시킨다
-    void releaseMute(GbaBus& bus);
-
     void configure(const EngineConfig& cfg);  // 출력 레이트 등 (곡은 다시 시작)
     void setRuntimeParams(const SoundInfoSnapshot& si);
 
-    // 에뮬레이션 스레드: 프레임마다. mute=false 면 무음 처리 없이 상태만 따라간다 (녹화용 두 번째 인스턴스)
-    void onFrame(GbaBus& bus, bool mute);
+    void onFrame(GbaBus& bus);
+    bool useReconstruction() const;
     // 출력 스레드: 모든 재생기를 섞어 out 에 쓴다
     void render(float* out, int frames);
 
     // 연출 곡(반복 없는 긴 곡, 대체하지 않음)을 게임이 재생 중인지
     bool cutsceneActive() const { return cutscene_; }
 
-    // 대체 중인 플레이어(1배속으로 대신 내는 음악·효과음)가 쓰는 PSG(CGB) 채널. 비트 i = 채널 i+1.
-    // 트랙 볼륨을 0 으로 바꿔도 이미 시작된 PSG 소리는 몇 프레임 더 울리므로, 이 채널들은 에뮬레이터 출력에서 끈다.
-    // onFrame(mute=true) 끝에 갱신된다 (에뮬레이션 스레드)
-    uint8_t replacedPsgMask() const { return psgMask_; }
 
     // "효과음 1배속": 트랙이 적은 플레이어(효과음용)가 내는 반복 없는 소리도 1배속으로 끝까지 낸다
-    // (다음 소리부터 적용). 곡 머리가 롬에 없는 소리(울음소리 등)는 대상이 아니다
+    // (다음 소리부터 적용). 인식된 MP2K 울음소리도 포함한다
+    // Install once before emulation, for the offline TAS diagnostic.
+    std::function<void(uint32_t)> effectObserver;
+    void setPlaybackSpeed(double speed) { playbackSpeed_ = speed; }
     void setSfx1x(bool on) { sfx1x_ = on; }
     // 1배속으로 내는 효과음의 볼륨 (0~1)
     void setSfxVolume(float gain) { sfxGain_ = gain; }
@@ -167,7 +162,7 @@ public:
     // 곡 번호 (findSongNumbers 결과, 이름 표시용). 가리키는 표는 이 객체보다 오래 살아야 한다
     void setSongNumbers(const std::unordered_map<uint32_t, int>* numbers) { songNumbers_ = numbers; }
     // "RAM 곡 읽기": 게임이 RAM 에 만들어 내는 곡(울음소리 등)을 사용자가 1배속으로 정했을 때,
-    // 소리를 시작하는 순간의 RAM 을 복사해 재생기로 낸다 (꺼져 있으면 언제나 게임 속도)
+    // 소리를 시작하는 순간의 RAM 을 복사해 재생기로 낸다 (자동 인식한 울음소리는 효과음 설정을 따른다)
     void setRamSongs(bool on) { ramSongs_ = on; }
     // 기능이 꺼져 있고 분류 창만 열려 있을 때: 게임이 새로 낸 소리를 목록에만 넣는다 (에뮬레이션 스레드)
     void noteOnly(GbaBus& bus);
@@ -180,7 +175,26 @@ public:
     std::string songName(uint32_t header) const;
 
 private:
+    bool continueMusic_ = false;
+    bool nativeOnly_ = false;
+    std::vector<float> musicDelay_;
+    size_t delayPos_ = 0;
+    std::vector<float> musicBuf_;
+    // Separate backing music only while a detached fanfare is audible.
+    std::vector<float> backingBuf_;
+    float backingGain_ = 1.0f;
+    int duckHold_ = 0;
+    int groupSamples_ = 0;
+    EngineConfig playerConfig() const;
+    void onGroupedFrame(GbaBus& bus);
     struct Player {
+        uint32_t variables = 0;
+        bool carriedMusic = false;
+        uint64_t groupReleaseUntil = 0;
+        uint32_t carriedSong = 0;
+        uint32_t groupPending = 0;
+        uint32_t lastGroupEffect = 0;
+        uint8_t capacity = 0;
         uint32_t info = 0;
         std::unique_ptr<Mp2kEngine> eng;
         std::unique_ptr<BgmMirror> mirror;
@@ -194,17 +208,19 @@ private:
         uint8_t volX[16] = {};     // 게임이 트랙 볼륨 조절로 넣은 마지막 값 (0 = 아직 없음)
         uint32_t deferHeader = 0;  // 1배속 팡파레가 끝날 때까지 미뤄 둔 곡 (팡파레 전에 나오던 BGM 으로 돌아가는 경우)
         // 곡 목록에 없는 플레이어 (울음소리 전용 등. 사운드 정보의 플레이어 연결 목록으로 찾음).
-        // 사용자가 분류 창에서 정하기 전에는 원본 그대로 둔다
+        // 인식된 울음소리 외에는 사용자가 분류 창에서 정하기 전까지 원본 그대로 둔다
         bool extra = false;
+        bool cry = false;
         bool seOn = false;         // 지금 게임이 내는 효과음을 대체 중
         uint32_t seHeader = 0;     // 효과음: 지난 프레임에 본 곡 머리와 clock (새로 냈는지 가린다)
         uint32_t seClock = 0;
         // 재생기가 효과음 방식으로 내고 있는 소리: 곡 머리, 시작한 게임 프레임·실제 시각, 멈출 실제 시각 (게임이 멈춘 뒤)
         uint32_t seLive = 0;
+        float seGain = 1.0f;
         uint32_t seStartFrame = 0;
-        std::chrono::steady_clock::time_point seStartWall{};
+        uint64_t seStartSample = 0;
         bool seStopping = false;
-        std::chrono::steady_clock::time_point seStopAt{};
+        uint64_t seStopSample = 0;
         uint32_t seStopFrame = 0;  // 스스로 반복하는 소리: 게임이 멈춘 게임 프레임
         // 음악 방식: 지난 프레임에 본 곡 머리와 clock (같은 곡을 다시 틀었는지 가린다)
         uint32_t musicHeader = 0;
@@ -216,10 +232,6 @@ private:
         uint32_t cntHeader = 0xFFFFFFFF;
         uint32_t cntClock = 0;
         bool cntPending = false;
-        // 원본 그대로 나오는 소리의 볼륨: 트랙별 게임이 정한 volX 와 우리가 쓴 값 (-1 = 모름)
-        bool scaled = false;
-        int16_t baseVolX[16];
-        int16_t writtenVolX[16];
     };
     int autoCatalogKind(uint32_t header, int kind);
     void lookupUser(Player& p, uint32_t header, int kind, bool count);
@@ -232,23 +244,26 @@ private:
     double selfLoopSeconds(uint32_t header);
     std::unordered_map<uint32_t, double> selfLoopCache_;
     // 같은 소리를 게임이 되풀이할 때의 간격 (곡 머리별): 마지막으로 게임이 튼 프레임, 마지막으로 1배속으로 낸 실제 시각.
-    // 배속 중에도 되풀이 간격이 1배속이 되게, 게임 안 간격보다 실제 시간이 덜 지났으면 이번 것은 내지 않는다
+    // Distinguish rapid bursts from independent one-shot effects.
     struct Repeat {
+        uint32_t lastGroupPlayer = 0;
         uint32_t lastTrigFrame = 0;
-        std::chrono::steady_clock::time_point lastPlay{};
+        uint32_t lastPlayFrame = 0;
+        double duration = -1;
+        uint64_t lastPlaySample = 0;
         bool played = false;
     };
     std::unordered_map<uint32_t, Repeat> repeat_;
-    bool allowRepeat(uint32_t header);
+    bool allowRepeat(uint32_t header, bool effect = false, uint32_t alternatingPlayer = 0);
     // 게임이 멈춘 효과음은 게임 안에서 울린 시간만큼 1배속으로 낸 뒤 멈춘다
     void seStopCheck(Player& p, const BgmSnapshot& s);
     uint32_t frame_ = 0;  // 게임 프레임 수 (onFrame 마다)
     bool validRamSong(GbaBus& bus, uint32_t header) const;
     void startSe(GbaBus& bus, Player& p, uint32_t header);
-    void applyNativeGain(GbaBus& bus, Player& p, float gain);
     void followVolumeControl(GbaBus& bus, Player& p);
     void refreshUser(GbaBus& bus);
-    void countStart(Player& p, const BgmSnapshot& s);
+    bool isCrySequence(GbaBus& bus, uint32_t header) const;
+    void countStart(GbaBus& bus, Player& p, const BgmSnapshot& s);
     bool listable(uint32_t header) const;
     SoundCatalog* catalog_ = nullptr;
     bool note_ = false;
@@ -261,24 +276,46 @@ private:
     std::shared_ptr<const RamImage> lastRam_;
     int classify(uint32_t header);
     bool isSfxSong(uint32_t header);
-    void onSeFrame(GbaBus& bus, Player& p, bool mute);
-    void seStep(GbaBus& bus, Player& p, const BgmSnapshot& s, bool mute);
+    void onSeFrame(GbaBus& bus, Player& p, const BgmSnapshot& s);
+    void seStep(GbaBus& bus, Player& p, const BgmSnapshot& s);
     bool jingleLagging(const Player& p) const;
     bool anyJingleLagging(const Player* except) const;
     void cutLaggingJingles(const Player* except);
-    uint8_t computePsgMask(GbaBus& bus, bool seStarted) const;
     const Rom* rom_;
     EngineConfig cfg_;
     std::mutex mtx_;
     std::vector<Player> players_;
+    // Extra voices for one-shots whose game slot has already been reused.
+    // Keep each mirror paired with the engine it references.
+    // A regularly retriggered short sound uses one voice, restarted at
+    // sample boundaries. No game inputs or unrelated effects are queued.
+    struct Pulses {
+        uint32_t owner = 0, header = 0, lastFrame = 0, gap = 0;
+        int period = 0, untilNext = 0, pending = 0;
+        bool compact = false, click = false;
+    };
+    struct Tail {
+        Pulses pulses;
+        std::unique_ptr<Mp2kEngine> eng;
+        std::unique_ptr<BgmMirror> mirror;
+        int remaining = 0;
+        bool jingle = false;
+        int fadeLeft = -1;
+        float gain = 1.0f;
+    };
+    Tail tails_[4];
+    double playbackSpeed_ = 0;
+    uint64_t outputFrames_ = 0;
+    Tail& detachVoice(Player& p);
+    bool queuePulse(Player& p, uint32_t header);
+    void preserveTail(Player& p);
+    void stopAllLocked();
     std::atomic<bool> sfx1x_{true};
     std::atomic<float> sfxGain_{1.0f};
     std::vector<float> tmp_;
     std::unordered_map<uint32_t, bool> musicCache_;
     std::unordered_map<uint32_t, int> kindCache_;
     std::atomic<bool> cutscene_{false};
-    uint8_t psgMask_ = 0;
     uint32_t lastMusic_ = 0;     // 마지막으로 시작한 음악(반복 곡)
     uint32_t jingleBefore_ = 0;  // 마지막 팡파레가 시작되기 전에 나오던 음악
-    bool seStarted_ = false;  // 이번 프레임에 대체할 효과음을 게임이 새로 냈다 (아직 채널이 정해지지 않음)
 };

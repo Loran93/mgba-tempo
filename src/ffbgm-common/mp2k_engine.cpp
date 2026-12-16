@@ -209,6 +209,8 @@ bool Mp2kEngine::startWithRam(uint32_t header, std::shared_ptr<const RamImage> r
 }
 
 bool Mp2kEngine::startLocked(uint32_t header) {
+    // Consecutive noise notes in one effect can form one continuous burst.
+    cgb_[3].noiseRun = 0;
     uint8_t n = rom_->u8(header);
     stopAllChannels();
     if (!rom_->valid(header, 8 + 4u * n) || n == 0 || n > 16) {
@@ -231,7 +233,7 @@ bool Mp2kEngine::startLocked(uint32_t header) {
     uint8_t reverb = rom_->u8(header + 3);
     if (reverb & 0x80) reverb_ = reverb & 0x7F;  // m4aSoundMode(SOUND_MODE_REVERB_SET)
     tempoD_ = 150;
-    tempoI_ = 150;
+    tempoI_ = cfg_.trackGroups ? 256 : 150;
     tempoU_ = 0x100;
     tempoC_ = 0;
     std::memset(memAcc_, 0, sizeof(memAcc_));
@@ -356,10 +358,11 @@ void Mp2kEngine::trkVolPitSet(Track& t) {
         if (t.modT == 2) y += t.modM;
         y = std::clamp(y, -128, 127);
         t.volMR = (uint8_t) ((uint32_t) ((y + 128) * x) >> 8);
-        t.volML = (uint8_t) ((uint32_t) ((127 - y) * x) >> 8);
+        t.volML = (uint8_t) ((uint32_t) (((cfg_.trackGroups ? 128 : 127) - y) * x) >> 8);
     }
     if (t.flags & MPT_PITSET) {
-        int32_t bend = t.bend * t.bendRange;
+        const int bendValue = cfg_.trackGroups && t.bend > 0 ? t.bend + 1 : t.bend;
+        int32_t bend = bendValue * t.bendRange;
         int32_t x = (t.tune + bend) * 4 + (t.keyShift << 8) + (t.keyShiftX << 8) + t.pitX;
         if (t.modT == 0) x += 16 * t.modM;
         t.keyM = (int8_t) (x >> 8);
@@ -369,6 +372,13 @@ void Mp2kEngine::trkVolPitSet(Track& t) {
 }
 
 void Mp2kEngine::chnVolSet(uint8_t& right, uint8_t& left, uint8_t vel, int8_t rpan, const Track& t) {
+    if (cfg_.trackGroups) {
+        // This driver applies velocity after panning, with 127 as unity.
+        // A one-step difference can silence the quietest wave-channel notes.
+        right = uint8_t((t.volMR * (vel + 1)) >> 7);
+        left = uint8_t((t.volML * (vel + 1)) >> 7);
+        return;
+    }
     int32_t r = (vel * (128 + rpan) * t.volMR) >> 14;
     int32_t l = (vel * (127 - rpan) * t.volML) >> 14;
     right = (uint8_t) std::min(r, 255);
@@ -547,7 +557,10 @@ void Mp2kEngine::plyNote(int ti, uint8_t n) {
             t.velocity = b;
             t.cmdPtr++;
             b = rom_->u8(t.cmdPtr);
-            if (b < 0x80) {
+            // Grouped tracks encode successive key/velocity pairs with
+            // running status. The next key starts another simultaneous note.
+            // Only standard MP2K consumes a third byte as extra gate time.
+            if (!cfg_.trackGroups && b < 0x80) {
                 t.gateTime += b;
                 t.cmdPtr++;
             }
@@ -720,6 +733,12 @@ void Mp2kEngine::execCommand(int ti, uint8_t cmd) {
     case 0xBB: {
         tempoD_ = (uint16_t) (rom_->u8(t.cmdPtr++) * 2);
         tempoI_ = (uint16_t) ((tempoD_ * tempoU_) >> 8);
+        if (cfg_.trackGroups) {
+            // Grouped tracks count 256 units per tick. Truncate each tempo
+            // conversion before accumulating it, except at unity tempo.
+            tempoC_ = 0;
+            tempoI_ = tempoD_ == 150 ? 256 : (tempoD_ * 6990u) >> 12;
+        }
         break;
     }
     case 0xBC:
@@ -859,7 +878,11 @@ void Mp2kEngine::mplayMain() {
     if (paused_) return;
 
     uint32_t tempoC = tempoC_ + tempoI_;
-    while (tempoC >= 150) {
+    const unsigned period = cfg_.trackGroups ? 256 : 150;
+    // Commit the remainder before decoding: grouped tempo commands clear
+    // the fractional phase without cancelling ticks already due this frame.
+    tempoC_ = (uint16_t) (tempoC % period);
+    while (tempoC >= period) {
         bool anyTrack = false;
         for (int i = 0; i < trackCount_; ++i) {
             if (!(tracks_[i].flags & MPT_EXIST)) continue;
@@ -871,9 +894,8 @@ void Mp2kEngine::mplayMain() {
             tempoC_ = (uint16_t) tempoC;
             return;
         }
-        tempoC -= 150;
+        tempoC -= period;
     }
-    tempoC_ = (uint16_t) tempoC;
 
     for (int i = 0; i < trackCount_; ++i) {
         Track& t = tracks_[i];
@@ -939,7 +961,11 @@ void Mp2kEngine::cgbTrigger(int ch) {
         c.lengthLeft = c.length ? (256 - c.length) / 256.0 : -1;
     } else {
         c.lengthLeft = c.length ? (64 - (c.length & 63)) / 256.0 : -1;
-        if (ch == 4) c.lfsr = 0x7FFF;
+        if (ch == 4) {
+            c.lfsr = 0x7FFF;
+            c.noiseLevel = 1.0f;
+            c.noiseWeight = 0.0f;
+        }
         if (ch == 1) c.sweepTimer = 0;
     }
 }
@@ -1054,6 +1080,10 @@ void Mp2kEngine::cgbSound() {
                 if (c.envCounter) {
                     c.modify |= MO_VOL;
                     c.envVol = c.envGoal;
+                    // In grouped pulse voices with an immediate attack, the
+                    // first decay level is audible at the start of the note.
+                    // Leave at least one step above sustain.
+                    if (cfg_.trackGroups && ch <= 2 && !c.attack && c.envVol > c.sustainGoal + 1) --c.envVol;
                     next = STEP_COMPLETE;
                 } else {
                     next = SUSTAIN_START;
@@ -1167,6 +1197,8 @@ const std::vector<int8_t>* Mp2kEngine::sampleData(uint32_t wav, bool reverse) {
 void Mp2kEngine::mixDirectSound() {
     const int spv = cfg_.samplesPerVBlank;
     const double pcmFreq = spv * kVBlankRate;
+    const uint32_t rate = uint32_t(std::lround(pcmFreq));
+    const uint64_t reciprocal = cfg_.trackGroups && rate ? (1ULL << 32) / rate : 0;
     const int slot = ringSlot_;
     const int nextSlot = (slot + 1) % cfg_.dmaPeriod;
     float* curR = &ringR_[(size_t) slot * spv];
@@ -1195,7 +1227,10 @@ void Mp2kEngine::mixDirectSound() {
                 continue;
             }
             c.status = SF_ENV_ATTACK;
-            c.reverse = (c.type & (TT_CMP | TT_REV)) && (c.type & TT_REV);
+            // The grouped driver uses bit 5 for reverse playback of
+            // plain PCM. Standard players use bit 4 for direction.
+            const bool groupReverse = cfg_.trackGroups && (c.type & 0x20) && !rom_->u16(c.wav);
+            c.reverse = groupReverse || (c.type & TT_REV);
             bool compressed = (c.type & (TT_CMP | TT_REV)) && rom_->u16(c.wav) != 0;
             uint32_t size = rom_->u32(c.wav + 12);
             if (!compressed && !(c.type & TT_REV) && !rom_->valid(c.wav + 16, size)) {
@@ -1250,6 +1285,19 @@ void Mp2kEngine::mixDirectSound() {
                 c.status |= SF_IEC;
             }
         }
+        // A grouped attack reaching full scale takes its first decay step
+        // in this same mixer update, including on the very first sample block.
+        if (cfg_.trackGroups && env == 255 && (c.status & (SF_ENV | SF_STOP | SF_IEC)) == SF_ENV_DECAY) {
+            env = (env * c.decay) >> 8;
+            if (env <= c.sustain) {
+                env = c.sustain;
+                if (!env) {
+                    c.status = 0;
+                    continue;
+                }
+                c.status--;
+            }
+        }
         c.env = (uint8_t) env;
         int e = (env * (cfg_.masterVolume + 1)) >> 4;
         c.envR = (uint8_t) ((c.rightVol * e) >> 8);
@@ -1263,7 +1311,16 @@ void Mp2kEngine::mixDirectSound() {
         }
         const bool loop = (c.status & SF_LOOP) != 0;
         const double loopLen = size - c.loopStart;
-        const double step = (c.type & TT_FIX) ? 1.0 : c.frequency / pcmFreq;
+        double step = 1.0;
+        if (!(c.type & TT_FIX)) {
+            if (cfg_.trackGroups) {
+                // Truncate the phase increment to Q14 before advancing the voice.
+                const uint64_t increment = (uint64_t(c.frequency) * reciprocal) >> 18;
+                if (c.frequency != rate) step = increment / 16384.0;
+            } else {
+                step = c.frequency / pcmFreq;
+            }
+        }
         const float vr = c.envR / 256.0f, vl = c.envL / 256.0f;
         for (int i = 0; i < spv; ++i) {
             if (c.pos >= size) {
@@ -1306,10 +1363,16 @@ void Mp2kEngine::vblank() {
 
 // ---------------------------------------------------------------- 출력
 
-void Mp2kEngine::render(float* out, int frames) {
+void Mp2kEngine::render(float* out, int frames, float noiseGain) {
     std::lock_guard<std::mutex> lk(mtx_);
     const int spv = cfg_.samplesPerVBlank;
     const double dt = 1.0 / cfg_.outRate;
+    // Retain short attacks. Count output samples, not callback blocks.
+    const int noiseAttack = std::max(1, cfg_.outRate * 75 / 1000);
+    const float noiseStep = 1.0f / std::max(1, cfg_.outRate / 200);
+    // Grouped playback replaces the native FIFO and PSG output together.
+    // Match blip_buf.c (bass_shift = 9) to avoid thinning low notes in fast forward.
+    const float dcPole = cfg_.trackGroups ? 1.0f - 1.0f / 512.0f : 0.995f;
     static const float kDuty[4] = {0.125f, 0.25f, 0.5f, 0.75f};
 
     for (int n = 0; n < frames; ++n) {
@@ -1331,6 +1394,13 @@ void Mp2kEngine::render(float* out, int frames) {
 
         // DirectSound: 이번 프레임 청크를 출력 레이트로 선형 보간
         double f = (double) frameOutPos_ * spv / frameOutTotal_ - 1.0;
+        // Timer-fed FIFO samples hold their value until the next tick.
+        // Average the step over one output sample instead of spreading
+        // each transition across the entire input period.
+        if (cfg_.trackGroups && frameOutTotal_ > spv) {
+            const double base = std::floor(f);
+            f = base + std::min(1.0, (f - base) * frameOutTotal_ / spv);
+        }
         float dsR, dsL;
         if (f < 0) {
             float fr = (float) (f + 1.0);
@@ -1349,11 +1419,15 @@ void Mp2kEngine::render(float* out, int frames) {
         float psgR = 0, psgL = 0;
         for (int ch = 1; ch <= 4; ++ch) {
             CgbChan& c = cgb_[ch - 1];
-            if (!c.hwOn) continue;
+            if (!c.hwOn) {
+                if (ch == 4) c.noiseRun = 0;
+                continue;
+            }
             if (c.lengthLeft >= 0) {
                 c.lengthLeft -= dt;
                 if (c.lengthLeft <= 0) {
                     c.hwOn = false;
+                    c.noiseRun = 0;
                     continue;
                 }
             }
@@ -1401,19 +1475,35 @@ void Mp2kEngine::render(float* out, int frames) {
                     if (c.hwNoiseReg & 8) c.lfsr = (uint16_t) ((c.lfsr & ~0x40) | (bit << 6));
                 }
                 if (c.noiseAcc >= 1.0) c.noiseAcc = 0;
-                level = (~c.lfsr & 1) ? c.hwVol : 0;
+                // Only sustained, fast noise above half the 4-bit envelope
+                // range is affected. Hold the weight for the rest of the
+                // note so the correction cannot lift its decay.
+                if (noiseGain < 1.0f && c.hwVol >= 8 && rate > 8192.0) {
+                    if (c.noiseRun < noiseAttack) {
+                        ++c.noiseRun;
+                    } else {
+                        const float strength = std::min(1.0f, (c.hwVol - 7) / 3.0f);
+                        const float clock = std::min(1.0f, float(rate / 8192.0 - 1.0));
+                        c.noiseWeight = std::max(c.noiseWeight, strength * clock);
+                    }
+                } else {
+                    c.noiseRun = 0;
+                }
+                const float target = 1.0f - c.noiseWeight * (1.0f - noiseGain);
+                c.noiseLevel += std::clamp(target - c.noiseLevel, -noiseStep, noiseStep);
+                level = (~c.lfsr & 1) ? c.hwVol * c.noiseLevel : 0;
             }
             if (c.hwPan & (0x01 << (ch - 1))) psgR += level;
             if (c.hwPan & (0x10 << (ch - 1))) psgL += level;
         }
 
         // mGBA 기준 비율: DMA(100%) = s8 * 4, PSG(100%, NR50=7) = 레벨 * 16  ->  512 로 정규화
-        float r = dsR / 128.0f + psgR / 32.0f;
-        float l = dsL / 128.0f + psgL / 32.0f;
+        float r = dsR / 128.0f + psgR * cfg_.psgGain / 32.0f;
+        float l = dsL / 128.0f + psgL * cfg_.psgGain / 32.0f;
 
         // PSG 는 단극성이라 DC 제거
-        float yr = r - hpInR_ + 0.995f * hpR_;
-        float yl = l - hpInL_ + 0.995f * hpL_;
+        float yr = r - hpInR_ + dcPole * hpR_;
+        float yl = l - hpInL_ + dcPole * hpL_;
         hpInR_ = r;
         hpInL_ = l;
         hpR_ = yr;

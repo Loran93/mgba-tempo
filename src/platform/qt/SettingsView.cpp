@@ -516,11 +516,7 @@ void SettingsView::updateConfig() {
 	}
 	saveSetting("audioBuffers", m_ui.audioBufferSize);
 
-	if (m_ui.fastForwardUnbounded->isChecked()) {
-		saveSetting("fastForwardRatio", "-1");
-	} else {
-		saveSetting("fastForwardRatio", m_ui.fastForwardRatio);
-	}
+	saveSetting("fastForwardRatio", m_ui.fastForwardRatio);
 
 	double nativeFps = double(GBA_ARM7TDMI_FREQUENCY) / double(VIDEO_TOTAL_LENGTH);
 	if (fabs(nativeFps - m_ui.fpsTarget->value()) < 0.0001) {
@@ -529,11 +525,7 @@ void SettingsView::updateConfig() {
 		saveSetting("fpsTarget", m_ui.fpsTarget);
 	}
 
-	if (m_ui.fastForwardHeldUnbounded->isChecked()) {
-		saveSetting("fastForwardHeldRatio", "-1");
-	} else {
-		saveSetting("fastForwardHeldRatio", m_ui.fastForwardHeldRatio);
-	}
+	saveSetting("fastForwardHeldRatio", m_ui.fastForwardHeldRatio);
 
 	switch (m_ui.idleOptimization->currentIndex() + IDLE_LOOP_IGNORE) {
 	case IDLE_LOOP_IGNORE:
@@ -741,25 +733,8 @@ void SettingsView::reloadConfig() {
 
 	m_ui.libraryStyle->setCurrentIndex(loadSetting("libraryStyle").toInt());
 
-	double fastForwardRatio = loadSetting("fastForwardRatio").toDouble();
-	if (fastForwardRatio <= 0) {
-		m_ui.fastForwardUnbounded->setChecked(true);
-		m_ui.fastForwardRatio->setEnabled(false);
-	} else {
-		m_ui.fastForwardUnbounded->setChecked(false);
-		m_ui.fastForwardRatio->setEnabled(true);
-		m_ui.fastForwardRatio->setValue(fastForwardRatio);
-	}
-
-	double fastForwardHeldRatio = loadSetting("fastForwardHeldRatio").toDouble();
-	if (fastForwardHeldRatio <= 0) {
-		m_ui.fastForwardHeldUnbounded->setChecked(true);
-		m_ui.fastForwardHeldRatio->setEnabled(false);
-	} else {
-		m_ui.fastForwardHeldUnbounded->setChecked(false);
-		m_ui.fastForwardHeldRatio->setEnabled(true);
-		m_ui.fastForwardHeldRatio->setValue(fastForwardHeldRatio);
-	}
+	m_ui.fastForwardRatio->setValue(m_controller->fastForwardRatio());
+	m_ui.fastForwardHeldRatio->setValue(m_controller->fastForwardRatio(true));
 
 	QString idleOptimization = loadSetting("idleOptimization");
 	if (idleOptimization == "ignore") {

@@ -322,7 +322,7 @@
           <item row="6" column="0">
            <widget class="QLabel" name="labelSfxVolume">
             <property name="text">
-             <string notr="true">효과음 볼륨:</string>
+             <string>Sound effects volume:</string>
             </property>
            </widget>
           </item>
@@ -1069,9 +1069,6 @@
         <layout class="QHBoxLayout" name="horizontalLayout_5">
          <item>
           <widget class="QDoubleSpinBox" name="fastForwardRatio">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
            <property name="suffix">
             <string notr="true">×</string>
            </property>
@@ -1079,23 +1076,13 @@
             <double>0.010000000000000</double>
            </property>
            <property name="maximum">
-            <double>20.000000000000000</double>
+            <double>4.000000000000000</double>
            </property>
            <property name="singleStep">
             <double>0.500000000000000</double>
            </property>
            <property name="value">
-            <double>5.000000000000000</double>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="fastForwardUnbounded">
-           <property name="text">
-            <string>Unbounded</string>
-           </property>
-           <property name="checked">
-            <bool>true</bool>
+            <double>4.000000000000000</double>
            </property>
           </widget>
          </item>
@@ -1112,9 +1099,6 @@
         <layout class="QHBoxLayout" name="horizontalLayout_51">
          <item>
           <widget class="QDoubleSpinBox" name="fastForwardHeldRatio">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
            <property name="suffix">
             <string notr="true">×</string>
            </property>
@@ -1122,23 +1106,13 @@
             <double>0.010000000000000</double>
            </property>
            <property name="maximum">
-            <double>20.000000000000000</double>
+            <double>4.000000000000000</double>
            </property>
            <property name="singleStep">
             <double>0.500000000000000</double>
            </property>
            <property name="value">
-            <double>5.000000000000000</double>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="fastForwardHeldUnbounded">
-           <property name="text">
-            <string>Unbounded</string>
-           </property>
-           <property name="checked">
-            <bool>true</bool>
+            <double>4.000000000000000</double>
            </property>
           </widget>
          </item>
@@ -2352,38 +2326,6 @@
     <hint type="destinationlabel">
      <x>343</x>
      <y>372</y>
-    </hint>
-   </hints>
-  </connection>
-  <connection>
-   <sender>fastForwardUnbounded</sender>
-   <signal>toggled(bool)</signal>
-   <receiver>fastForwardRatio</receiver>
-   <slot>setDisabled(bool)</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>445</x>
-     <y>38</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>349</x>
-     <y>38</y>
-    </hint>
-   </hints>
-  </connection>
-  <connection>
-   <sender>fastForwardHeldUnbounded</sender>
-   <signal>toggled(bool)</signal>
-   <receiver>fastForwardHeldRatio</receiver>
-   <slot>setDisabled(bool)</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>20</x>
-     <y>20</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>20</x>
-     <y>20</y>
     </hint>
    </hints>
   </connection>

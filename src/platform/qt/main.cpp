@@ -94,9 +94,12 @@ int main(int argc, char* argv[]) {
 #endif
 
 	GBAApp application(argc, argv, &configController);
+#ifdef Q_OS_WIN
+	application.setApplicationDisplayName(QStringLiteral("mGBA Tempo"));
+#endif
 
 #ifndef Q_OS_MAC
-	QApplication::setWindowIcon(QIcon(":/res/mgba-256.png"));
+	QApplication::setWindowIcon(QIcon(":/res/tempo-icon.png"));
 #endif
 
 #ifdef Q_OS_UNIX

@@ -5254,6 +5254,10 @@ Download size: %3</source>
         <source>Default sprite colors 2:</source>
         <translation>Varsayılan sprite renkleri 2:</translation>
     </message>
+    <message>
+        <source>Sound effects volume:</source>
+        <translation>Ses efektlerinin düzeyi:</translation>
+    </message>
 </context>
 <context>
     <name>QGBA::ShaderSelector</name>
@@ -6515,6 +6519,237 @@ Download size: %3</source>
         <location filename="../KeyEditor.cpp" line="49"/>
         <source>Meta</source>
         <translation>Derece</translation>
+    </message>
+</context>
+<context>
+    <name>Tempo</name>
+    <message>
+        <source>Keep music at 1×</source>
+        <translation>Müziği 1× hızında tut</translation>
+    </message>
+    <message>
+        <source>Pause fast forward during cutscenes</source>
+        <translation>Ara sahnelerde hızlı ileri sarmayı duraklat</translation>
+    </message>
+    <message>
+        <source>Keep sound effects at 1×</source>
+        <translation>Ses efektlerini 1× hızında tut</translation>
+    </message>
+    <message>
+        <source>Read sound sequences from RAM</source>
+        <translation>Ses dizilerini RAM’den oku</translation>
+    </message>
+    <message>
+        <source>Sound catalog…</source>
+        <translation>Ses kataloğu…</translation>
+    </message>
+    <message>
+        <source>Record TAS</source>
+        <translation>TAS kaydet</translation>
+    </message>
+    <message>
+        <source>Play TAS</source>
+        <translation>TAS oynat</translation>
+    </message>
+    <message>
+        <source>Stop TAS</source>
+        <translation>TAS durdur</translation>
+    </message>
+    <message>
+        <source>Replace %1?</source>
+        <translation>%1 değiştirilsin mi?</translation>
+    </message>
+    <message>
+        <source>Sound catalog</source>
+        <translation>Ses kataloğu</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Parça</translation>
+    </message>
+    <message>
+        <source>Cry</source>
+        <translation>Çığlık</translation>
+    </message>
+    <message>
+        <source>Sound effect</source>
+        <translation>Ses efekti</translation>
+    </message>
+    <message>
+        <source>Other</source>
+        <translation>Diğer</translation>
+    </message>
+    <message>
+        <source>Automatic (default)</source>
+        <translation>Otomatik (varsayılan)</translation>
+    </message>
+    <message>
+        <source>Not yet heard</source>
+        <translation>Henüz çalınmadı</translation>
+    </message>
+    <message>
+        <source>Original audio</source>
+        <translation>Özgün ses</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Müzik</translation>
+    </message>
+    <message>
+        <source>Jingle or dialogue</source>
+        <translation>Kısa melodi veya diyalog</translation>
+    </message>
+    <message>
+        <source>Cutscene</source>
+        <translation>Ara sahne</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Sıra</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Ad</translation>
+    </message>
+    <message>
+        <source>Detected</source>
+        <translation>Algılanan</translation>
+    </message>
+    <message>
+        <source>Override</source>
+        <translation>Elle seçim</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Ses düzeyi</translation>
+    </message>
+    <message>
+        <source>Plays</source>
+        <translation>Çalma sayısı</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>Kimlik</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Çal</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Durdur</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Duraklat</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Sıfırla</translation>
+    </message>
+    <message>
+        <source>Category</source>
+        <translation>Kategori</translation>
+    </message>
+    <message>
+        <source>Import…</source>
+        <translation>İçe aktar…</translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation>Dışa aktar…</translation>
+    </message>
+    <message>
+        <source>Clear list</source>
+        <translation>Listeyi temizle</translation>
+    </message>
+    <message>
+        <source>All cries</source>
+        <translation>Tüm çığlıklar</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>Tüm dosyalar</translation>
+    </message>
+    <message>
+        <source>Playing</source>
+        <translation>Çalınıyor</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>Duraklatıldı</translation>
+    </message>
+    <message>
+        <source>Finished</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>100% is the original volume. Maximum 200%.</source>
+        <translation>Özgün ses düzeyi %100, en yüksek düzey %200.</translation>
+    </message>
+    <message>
+        <source>Start a game to preview sounds.</source>
+        <translation>Sesleri dinlemek için bir oyun başlatın.</translation>
+    </message>
+    <message>
+        <source>Leave blank to restore the original name.</source>
+        <translation>Özgün ada dönmek için boş bırakın.</translation>
+    </message>
+    <message>
+        <source>Cannot write the file.</source>
+        <translation>Dosya yazılamıyor.</translation>
+    </message>
+    <message>
+        <source>Double-click to rename.</source>
+        <translation>Yeniden adlandırmak için çift tıklayın.</translation>
+    </message>
+    <message>
+        <source>Original name</source>
+        <translation>Özgün ad</translation>
+    </message>
+    <message>
+        <source>No game or unsupported audio.</source>
+        <translation>Oyun yok veya ses desteklenmiyor.</translation>
+    </message>
+    <message>
+        <source>Paused. Return to the game window to collect sounds. Changes are saved here</source>
+        <translation>Duraklatıldı. Sesleri toplamak için oyuna dönün. Değişikliklerin kaydedildiği yer</translation>
+    </message>
+    <message>
+        <source>Collecting sounds. Select this window to pause the game.</source>
+        <translation>Sesler toplanıyor. Oyunu duraklatmak için bu pencereyi seçin.</translation>
+    </message>
+    <message>
+        <source>Cannot open the audio device.</source>
+        <translation>Ses aygıtı açılamıyor.</translation>
+    </message>
+    <message>
+        <source>Track not found in this ROM.</source>
+        <translation>Parça ROM’da bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Enable reading from RAM, set cries to 1× and trigger a cry in the game.</source>
+        <translation>RAM okumasını açın, çığlıkları 1× hızına ayarlayın ve oyunda bir çığlık çaldırın.</translation>
+    </message>
+    <message>
+        <source>Unknown sound ID.</source>
+        <translation>Bilinmeyen ses kimliği.</translation>
+    </message>
+    <message>
+        <source>Sound table not found.</source>
+        <translation>Ses tablosu bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Cannot open the file.</source>
+        <translation>Dosya açılamıyor.</translation>
+    </message>
+    <message>
+        <source>This catalog belongs to another game.</source>
+        <translation>Bu katalog başka bir oyuna ait.</translation>
     </message>
 </context>
 </TS>
