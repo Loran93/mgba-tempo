@@ -162,6 +162,12 @@ uint32_t Mp2kEngine::currentSong() const {
     return song_;
 }
 
+bool Mp2kEngine::isPulseWave(const Rom& rom, uint32_t wave) {
+    return wave >= 0x08000000 && rom.valid(wave, 22) &&
+           rom.u32(wave) == 0x40000000 && rom.u32(wave + 4) &&
+           !rom.u32(wave + 8) && !rom.u32(wave + 12) && rom.u16(wave + 16) == 0x0080;
+}
+
 bool Mp2kEngine::finished() const {
     std::lock_guard<std::mutex> lk(mtx_);
     return finished_;
@@ -1237,9 +1243,13 @@ void Mp2kEngine::mixDirectSound() {
                 c.status = 0;
                 continue;
             }
-            c.samples = sampleData(c.wav, c.reverse);
-            c.pos = c.count;
             c.loopStart = rom_->u32(c.wav + 8);
+            // Some MP2K drivers use an empty looping wave with a six-byte
+            // descriptor for pulse synthesis. Other empty waves stay silent.
+            c.pwm = !size && !cfg_.trackGroups && !c.type && isPulseWave(*rom_, c.wav);
+            c.samples = c.pwm ? nullptr : sampleData(c.wav, c.reverse);
+            c.pos = c.pwm ? 0 : c.count;
+            if (c.pwm) c.dutyPhase = rom_->u8(c.wav + 21);
             env = 0;
             if ((rom_->u8(c.wav + 3) & 0xC0) && !c.reverse) c.status |= SF_LOOP;
             env += c.attack;
@@ -1303,6 +1313,23 @@ void Mp2kEngine::mixDirectSound() {
         c.envR = (uint8_t) ((c.rightVol * e) >> 8);
         c.envL = (uint8_t) ((c.leftVol * e) >> 8);
 
+        if (c.pwm) {
+            // One cycle spans 64 source samples. Modulate pulse width once
+            // per mixer update, keeping the oscillator phase across blocks.
+            c.dutyPhase += rom_->u8(c.wav + 19);
+            const int triangle = std::min<int>(c.dutyPhase, 256 - c.dutyPhase);
+            const int width = rom_->u8(c.wav + 18) + ((triangle * rom_->u8(c.wav + 20)) >> 8);
+            const float duty = (width & 255) / 256.0f;
+            const double step = c.frequency / (64.0 * pcmFreq);
+            for (int i = 0; i < spv; ++i) {
+                const float v = ((c.pos < duty ? 1.0f : 0.0f) - duty) * 128.0f;
+                chunkL_[i] += v * c.envL / 256.0f;
+                chunkR_[i] += v * c.envR / 256.0f;
+                c.pos += step;
+                c.pos -= std::floor(c.pos);
+            }
+            continue;
+        }
         const std::vector<int8_t>& s = *c.samples;
         const double size = (double) s.size();
         if (s.empty()) {

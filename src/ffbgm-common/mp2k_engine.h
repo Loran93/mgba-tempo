@@ -22,6 +22,7 @@ struct EngineConfig {
 class Mp2kEngine {
 public:
     explicit Mp2kEngine(const Rom* rom);
+    static bool isPulseWave(const Rom& rom, uint32_t wave);
 
     void configure(const EngineConfig& cfg);
     // 실행 중인 게임의 SoundInfo 값으로 갱신 (스레드 안전)
@@ -89,6 +90,8 @@ private:
         double pos = 0;
         uint32_t loopStart = 0;
         bool reverse = false;
+        bool pwm = false;
+        uint8_t dutyPhase = 0;
     };
 
     struct CgbChan {

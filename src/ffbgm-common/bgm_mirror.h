@@ -293,6 +293,8 @@ private:
         uint32_t owner = 0, header = 0, lastFrame = 0, gap = 0;
         int period = 0, untilNext = 0, pending = 0;
         bool compact = false, click = false;
+        uint32_t instrument = 0;
+        uint32_t notes[4] = {};
     };
     struct Tail {
         Pulses pulses;
@@ -308,6 +310,7 @@ private:
     uint64_t outputFrames_ = 0;
     Tail& detachVoice(Player& p);
     bool queuePulse(Player& p, uint32_t header);
+    bool queuePulseNotes(Player& p, uint32_t header);
     void preserveTail(Player& p);
     void stopAllLocked();
     std::atomic<bool> sfx1x_{true};

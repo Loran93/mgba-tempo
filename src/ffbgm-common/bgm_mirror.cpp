@@ -624,6 +624,10 @@ void BgmMultiMirror::seStep(GbaBus& bus, Player& p, const BgmSnapshot& s) {
         p.seStopping = false;
         return;
     }
+    if (!grouped() && !isRamSong(s.header) && rom_->u8(s.header) == 1) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (queuePulseNotes(p, s.header)) return;
+    }
     if (retrigger && !isRamSong(s.header) && !selfLoopSeconds(s.header)) {
         std::lock_guard<std::mutex> lk(mtx_);
         if (queuePulse(p, s.header)) return;
@@ -693,6 +697,72 @@ BgmMultiMirror::Tail& BgmMultiMirror::detachVoice(Player& p) {
     return *slot;
 }
 
+// Recognize only simple, short PWM one-shots. Branches, patterns, chords
+// and running status are left to the normal player.
+static uint32_t pulseInstrument(const Rom& rom, uint32_t header) {
+    if (header < 0x08000000 || !rom.valid(header, 12) || rom.u8(header) != 1) return 0;
+    uint32_t p = rom.u32(header + 8), instrument = 0;
+    bool note = false;
+    for (int i = 0; i < 24 && rom.valid(p); ++i) {
+        const uint8_t cmd = rom.u8(p++);
+        if (cmd >= 0xBA && cmd <= 0xC5 && rom.valid(p)) {
+            if (cmd == 0xBD) {
+                if (note) return 0;
+                instrument = rom.u32(header + 4) + 12u * rom.u8(p);
+                if (!rom.valid(instrument, 12) || rom.u8(instrument) ||
+                    !Mp2kEngine::isPulseWave(rom, rom.u32(instrument + 4))) return 0;
+            }
+            ++p;
+        } else if (cmd >= 0xD0 && !note && instrument) {
+            note = true;
+            for (int j = 0; j < 3 && rom.valid(p) && rom.u8(p) < 0x80; ++j) ++p;
+        } else if (cmd == 0xB1 && note) {
+            const double seconds = songSeconds(rom, header);
+            return seconds > 0 && seconds <= kSeparateEventSeconds ? instrument : 0;
+        } else if (cmd < 0x80 || cmd > 0xB0) return 0;
+    }
+    return 0;
+}
+
+// Different pitches of the same instrument can have distinct headers.
+// Replay those notes in order without holding up subsequent game events.
+bool BgmMultiMirror::queuePulseNotes(Player& p, uint32_t header) {
+    const uint32_t instrument = pulseInstrument(*rom_, header);
+    if (!instrument) return false;
+    Tail* voice = nullptr;
+    for (auto& tail : tails_) {
+        auto& q = tail.pulses;
+        if (!tail.remaining || q.owner != p.info || q.instrument != instrument) continue;
+        const uint32_t gap = frame_ - q.lastFrame;
+        if (gap >= 3 && gap <= 6) {
+            voice = &tail;
+            break;
+        }
+    }
+    if (!voice) {
+        const uint32_t gap = frame_ - p.seStartFrame;
+        if (gap < 3 || gap > 6 || !p.seLive || p.eng->finished() ||
+            pulseInstrument(*rom_, p.seLive) != instrument) return false;
+        const int period = int(std::lround(gap * cfg_.outRate / kGbaFps));
+        const uint64_t played = outputFrames_ - p.seStartSample;
+        if (played >= period * 0.8 || std::none_of(std::begin(tails_), std::end(tails_),
+                [](const Tail& t) { return !t.remaining; })) return false;
+        voice = &detachVoice(p);
+        voice->pulses = {p.info, header, frame_, gap, period, period - int(played)};
+        voice->pulses.instrument = instrument;
+        p.seLive = 0;
+        p.seStopping = false;
+    }
+    auto& q = voice->pulses;
+    q.lastFrame = frame_;
+    const int delay = q.untilNext + q.pending * q.period;
+    if (q.pending < 4 && delay <= cfg_.outRate / 5) {
+        q.notes[q.pending++] = header;
+        voice->remaining = delay + cfg_.outRate;
+    }
+    return true;
+}
+
 // The game may restart a short sequence before its decay, using the
 // retriggers themselves to produce a rhythm. Thinning these at fast-forward
 // shortens the whole phrase. Use a separate voice with its own cadence.
@@ -707,7 +777,7 @@ bool BgmMultiMirror::queuePulse(Player& p, uint32_t header) {
         // Animation timers can alternate adjacent frame counts. Compare
         // against the first gap so that an irregular sequence cannot drift.
         const uint32_t gap = frame_ - q.lastFrame;
-        if (tail.remaining && q.owner == p.info && q.header == header &&
+        if (tail.remaining && !q.instrument && q.owner == p.info && q.header == header &&
             (gap == q.gap || (!q.click && gap >= 3 && gap + 1 >= q.gap && gap <= q.gap + 1))) {
             if (gap != q.gap) q.compact = true;
             voice = &tail;
@@ -1318,8 +1388,12 @@ void BgmMultiMirror::render(float* out, int frames) {
         int offset = 0;
         while (q.pending && offset < count) {
             if (!q.untilNext) {
-                tail.eng->start(q.header);
-                if (effectObserver) effectObserver(q.header);
+                const uint32_t next = q.instrument ? q.notes[0] : q.header;
+                if (q.instrument) {
+                    for (int j = 1; j < q.pending; ++j) q.notes[j - 1] = q.notes[j];
+                }
+                tail.eng->start(next);
+                if (effectObserver) effectObserver(next);
                 --q.pending;
                 q.untilNext = q.period;
             }
