@@ -13,6 +13,7 @@
 #include <mgba/core/interface.h>
 
 #include "GbDriverBgm.h"
+#include "CommandAudio.h"
 #include "bgm_mirror.h"
 #include "mp2k_engine.h"
 #include "rom.h"
@@ -31,7 +32,12 @@ public:
 	explicit BgmReplacer(mCore* core);
 	~BgmReplacer();
 
-	bool usable() const { return !m_cands.empty() || m_gb; }
+	bool usable() const {
+#ifdef M_CORE_GBA
+		if (m_command) return true;
+#endif
+		return !m_cands.empty() || m_gb;
+	}
 
 	void setEnabled(bool enabled);
 	void setEffectObserver(std::function<void(uint32_t)> fn) { m_liveMulti.effectObserver = std::move(fn); }
@@ -96,6 +102,10 @@ private:
 	static void _proxyAudioBuffer(mAVStream*, struct blip_t* left, struct blip_t* right);
 
 	Rom m_rom;
+#ifdef M_CORE_GBA
+	// Destroy the player before the ROM buffer it maps.
+	std::unique_ptr<CommandAudio> m_command;
+#endif
 	std::vector<MPlayTableCandidate> m_cands;
 	SoundCatalog m_catalog;
 	std::unordered_map<uint32_t, int> m_songNumbers;  // 곡 머리 -> 곡 번호 (분류 창이 처음 쓸 때 찾는다)

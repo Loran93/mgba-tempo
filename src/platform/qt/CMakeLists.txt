@@ -97,6 +97,7 @@ include_directories(${GBA_BGM_COPY})
 
 set(SOURCE_FILES
 	BgmReplacer.cpp
+	CommandAudio.cpp
 	TasMovie.cpp
 	GbDriverBgm.cpp
 	GscPlayer.cpp
@@ -456,7 +457,7 @@ if(QT_STATIC)
 endif()
 target_link_libraries(${BINARY_NAME}-qt gbabgm ${PLATFORM_LIBRARY} ${BINARY_NAME} ${QT_LIBRARIES})
 if(M_CORE_GBA)
-	add_executable(tas-check EXCLUDE_FROM_ALL TasCheck.cpp TasMovie.cpp BgmReplacer.cpp GbDriverBgm.cpp GscPlayer.cpp)
+	add_executable(tas-check EXCLUDE_FROM_ALL TasCheck.cpp TasMovie.cpp BgmReplacer.cpp CommandAudio.cpp GbDriverBgm.cpp GscPlayer.cpp)
 	set_target_properties(tas-check PROPERTIES COMPILE_DEFINITIONS "${FEATURE_DEFINES};${FUNCTION_DEFINES};${OS_DEFINES};${QT_DEFINES}" COMPILE_OPTIONS "${FEATURE_FLAGS}")
 	target_link_libraries(tas-check gbabgm ${PLATFORM_LIBRARY} ${BINARY_NAME} ${QT_LIBRARIES})
 endif()

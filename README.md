@@ -4,7 +4,7 @@
 
 An experimental fork of [mGBA](https://mgba.io/) for playing Game Boy Advance games at **2×, 3× or 4×** while keeping the music and sound effects close to their original pitch and tempo.
 
-[Public Beta 1 for Windows x64](https://github.com/Loran93/mgba-tempo/releases/tag/v0.1.0-beta.1) · [Build instructions](doc/tempo/build.md) · [Recording a test case](src/platform/qt/TAS.md)
+[Public Beta 2 for Windows x64](https://github.com/Loran93/mgba-tempo/releases/tag/v0.1.0-beta.2) · [Build instructions](doc/tempo/build.md) · [Recording a test case](src/platform/qt/TAS.md)
 
 ## Getting started
 
@@ -22,6 +22,8 @@ This works particularly well for a song that keeps playing while you walk across
 
 Starting a game at 1× uses native audio. When you release fast-forward, the current song can stay on the reconstructed player until a track change to avoid jumping to a different part of the song.
 
+Sword of Mana uses a different sound driver. Tempo watches its command queue and runs a second GBA instance at normal speed to play the music and effects together. Both 1× options must be enabled. Switching back to normal speed returns to the audio of the current game frame, so the music can jump. This mode uses extra CPU time.
+
 ## What to listen for
 
 | Game tested | Current limitations |
@@ -29,6 +31,7 @@ Starting a game at 1× uses native audio. When you release fast-forward, the cur
 | Pokémon Ruby | Short fanfares can overlap or fade early. Repeated parts of long battle effects can play closer together. |
 | Golden Sun | The repeat filter changes the spacing of thunder. Continuous noise such as rain can still sound different. |
 | Breath of Fire | Closely spaced hits are useful for checking whether the repeat filter drops an attack. |
+| Sword of Mana | Rapid effects can merge. Music and effects share a mixer, so the separate effects level has no effect in this mode. |
 | Metroid Fusion | The [grouped driver](tools/track-groups.md) is experimental. Instrument envelopes and the balance between music and effects can differ from 1×. |
 
 Compatibility depends on the sound driver. Games that use an unsupported driver or stream pre-mixed audio can still sound sped up. If an effect gets lost at 4×, try the same scene at 2× and compare it with normal playback.

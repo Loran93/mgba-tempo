@@ -974,6 +974,7 @@ if(BUILD_LIBRETRO)
 	list(APPEND RETRO_SRC
 		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/libretro/ff_bgm1x.cpp
 		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/qt/BgmReplacer.cpp
+		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/qt/CommandAudio.cpp
 		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/qt/GbDriverBgm.cpp
 		${CMAKE_CURRENT_SOURCE_DIR}/src/platform/qt/GscPlayer.cpp
 		${FF_BGM1X_COMMON_SRC})

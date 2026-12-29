@@ -144,8 +144,14 @@ void BgmReplacer::loadRom(mCore* core) {
 	if (m_rom.data.size() == gba->memory.romSize && std::memcmp(m_rom.data.data(), data, gba->memory.romSize) == 0) {
 		return;
 	}
+	m_command.reset();
 	m_rom.loadFromMemory(data, gba->memory.romSize);
 	m_cands = findMPlayTables(m_rom);
+	if (m_cands.empty()) {
+		auto command = std::make_unique<CommandAudio>();
+		command->detect(m_rom);
+		if (command->detected()) m_command = std::move(command);
+	}
 	m_songNumbers.clear();
 	m_songNumbersDone = false;
 	m_catalog.SetGame(m_rom.gameCode(), m_rom.gameTitle());
@@ -158,6 +164,9 @@ void BgmReplacer::onReset(mCore* core) {
 	// 실시간 출력 스레드가 ROM 을 읽는 중일 수 있으므로 같은 잠금 안에서 처리한다
 	std::lock_guard<std::mutex> lock(s_activeMutex);
 	m_frame = 0;
+#ifdef M_CORE_GBA
+	if (m_command) m_command->reset();
+#endif
 	m_liveMulti.reset();
 	loadRom(core);
 	if (m_gb) {
@@ -177,6 +186,15 @@ void BgmReplacer::onFrame(mCore* core, double replaySpeed) {
 #endif
 	{
 		std::lock_guard<std::mutex> lock(s_activeMutex);
+#ifdef M_CORE_GBA
+		if (m_command) {
+			if (m_resetPending.exchange(false)) m_command->reset();
+			// This driver mixes music and effects on the same hardware.
+			if (m_enabled && m_sfx1x) m_command->observe(core, speed);
+			else m_command->reset();
+			return;
+		}
+#endif
 		m_liveMulti.setPlaybackSpeed(speed);
 		updateFrame(core);
 	}
@@ -292,6 +310,12 @@ void BgmReplacer::mixRealtime(int16_t* stereo, int frames, int sampleRate) {
 		}
 		return;
 	}
+#ifdef M_CORE_GBA
+	if (m_command) {
+		if (!m_mute && m_sfx1x) m_command->mix(stereo, frames, sampleRate);
+		return;
+	}
+#endif
 	if (sampleRate != m_liveRate) {
 		EngineConfig cfg;
 		cfg.outRate = sampleRate;
